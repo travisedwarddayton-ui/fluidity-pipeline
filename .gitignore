@@ -12,3 +12,4 @@ corpus/*/
 !corpus/*.json
 vendor/DOVER/pretrained_weights/
 vendor/*/.git/
+vendor/
