@@ -1,0 +1,91 @@
+{
+ "_schema": {
+  "template": "id \u00b7 title \u00b7 requires (casting tags that must be present) \u00b7 beats[]",
+  "beat": "id \u00b7 mode (action|fluidity) \u00b7 conditioning (photo | prev | keyframe:<id>) \u00b7 action/style with {slots}",
+  "slots": "filled by the casting node's VLM read of the actual photo: {subject} {subject_short} {face_detail} {palette} {environment} {ambient} \u2014 plus EXIF: {place} {date} {alt}",
+  "keyframes": "FLUX prompts (same slots) for staging elements that exist in no photo"
+ },
+ "templates": [
+  {
+   "id": "spirit_to_cloud",
+   "title": "The subject wakes, uploads itself, and its facts go to the warehouse",
+   "requires": [
+    "character"
+   ],
+   "beats": [
+    {
+     "id": "b1_look",
+     "mode": "action",
+     "conditioning": "photo",
+     "action": "the {subject} awakens: its eyes slowly open and light up warmly, its gaze shifts to meet the camera directly, its expression softens into recognition, {face_detail}; the face stays fixed in place \u2014 only expression, gaze and light change",
+     "style": "{palette}; {ambient}; steady framing on the face, foreground stays out of the lens"
+    },
+    {
+     "id": "b2_leap",
+     "mode": "action",
+     "conditioning": "prev",
+     "action": "the {subject} rises to its full height, runs forward and leaps into a glowing golden vault portal that opens ahead of it \u2014 swallowed whole in a bloom of warm light",
+     "style": "{palette}; the golden vault is cloud object storage; kinetic but smooth"
+    },
+    {
+     "id": "b3_warehouse",
+     "mode": "fluidity",
+     "conditioning": "keyframe:wide_snowflake",
+     "style": "the camera slowly zooms out revealing the whole {environment}; crisp cyan glyphs \u2014 a map pin, a clock face, a file-size numeral, a calendar date \u2014 drift upward in thin streams into the crystalline snowflake palace hovering above; dozens of faint light-beams from the horizon touch the palace, queries arriving at scale"
+    },
+    {
+     "id": "b4_binary",
+     "mode": "fluidity",
+     "conditioning": "keyframe:binary_vault",
+     "style": "inside the sealed golden vault, the {subject_short} stands rendered entirely in pulsing golden binary glyphs \u2014 the data itself, breathing gently, safe"
+    }
+   ]
+  },
+  {
+   "id": "living_photo",
+   "title": "Subtle fluidity live-photo (any image)",
+   "requires": [],
+   "beats": [
+    {
+     "id": "b1_breathe",
+     "mode": "fluidity",
+     "conditioning": "photo",
+     "style": "{palette}; {ambient}; the scene simply breathes"
+    }
+   ]
+  },
+  {
+   "id": "hero_and_reveal",
+   "title": "Character performs, camera reveals the world",
+   "requires": [
+    "character"
+   ],
+   "beats": [
+    {
+     "id": "b1_look",
+     "mode": "action",
+     "conditioning": "photo",
+     "action": "the {subject} awakens: its eyes slowly open and light up warmly, its gaze shifts to meet the camera directly, its expression softens into recognition, {face_detail}; the face stays fixed in place \u2014 only expression, gaze and light change",
+     "style": "{palette}; {ambient}; steady framing on the face, foreground stays out of the lens"
+    },
+    {
+     "id": "b2_reveal",
+     "mode": "fluidity",
+     "conditioning": "prev",
+     "style": "the camera pulls back slowly and rises, revealing the wider {environment} around the {subject_short}; {ambient}"
+    }
+   ]
+  }
+ ],
+ "keyframes": {
+  "wide_snowflake": {
+   "base": "none",
+   "prompt": "a vast wide shot of {environment}, {palette}, seen from above the treetops; a single glowing golden vault nestled among the trees; high in the sky a colossal crystalline snowflake palace of glass panes glowing aqua; thin cyan light-streams rising from the forest toward the palace; volumetric haze, cinematic fantasy concept art, coherent single scene"
+  },
+  "binary_vault": {
+   "base": "photo",
+   "strength": 0.8,
+   "prompt": "the interior of a sealed golden vault of warm light; centered, the {subject_short} formed entirely from glowing golden binary digits and rune-glyphs, its silhouette exactly preserved; deep amber darkness around; reverent, monumental, cinematic"
+  }
+ }
+}

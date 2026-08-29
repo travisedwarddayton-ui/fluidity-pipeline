@@ -1,0 +1,657 @@
+{
+ "template": "ingest_pilgrimage",
+ "version": 3,
+ "logline": "A rooted spirit wakes, tears free, runs the forest, surrenders to the lake, and is consumed by the warehouse — the life of one file, from source system to Snowflake.",
+ "requires": [
+  "face"
+ ],
+ "aspect": "vertical",
+ "resolution": [
+  720,
+  1280
+ ],
+ "frame_rule": "Wan 2.2 length must satisfy 4n+1 (81, 121). Contemplative beats run 121 (~5.0s @24), kinetic beats 81 (~3.4s @24).",
+ "slots": {
+  "filled_by_casting": [
+   "subject",
+   "subject_anchor",
+   "palette",
+   "ambient"
+  ],
+  "casting_guidance": {
+   "subject_anchor": "One reusable descriptor string, max 35 words, concrete visual nouns only (face material, nose shape, brows, trunk features, signature props). No verbs, no mood words. This exact string must appear verbatim in every keyframe_prompt so FLUX redraws the same character. Example shape: 'ancient tree-spirit with a carved smiling wooden face, hooked branch nose, ivy brows, red-and-blue polka-dot mushrooms on its trunk'.",
+   "palette": "Casting extracts the photo's real palette and names 3-5 colors. The template's palette_arc then modulates it per beat — casting supplies the pigments, the template supplies the grade."
+  },
+  "template_defaults": {
+   "terrain": "an enchanted night forest of ancient glowing trees, luminous mushrooms, mossy roots and drifting spores",
+   "vessel": "a colossal levitating sphere of liquid obsidian above a mirror-still pool, faint cyan hexadecimal glyphs drifting across its surface",
+   "glyphset": "crisp cyan glyphs — a map pin, a clock face, a file-size numeral, a calendar date",
+   "eye_light": "warm golden light",
+   "filament_style": "thin luminous filaments, pale cyan-white, taut like harp strings",
+   "edw": "a colossal six-armed crystalline data structure hovering above the forest canopy — each arm built from stacked translucent horizontal planes etched with glowing grids of rows and columns, dense blocks of compressed light packed within the planes, smaller detached crystal engines orbiting its core"
+  }
+ },
+ "palette_arc": {
+  "concept": "Two color worlds. GOLD = the organic source world (the file where it was born). CYAN = the structured warehouse world (where it is going). The arc migrates gold to cyan across the film; b9 merges them — golden eyes inside a cyan hall — identity preserved on a new substrate.",
+  "stops": {
+   "b1_awaken": "gold dominant, deep forest greens, cyan absent",
+   "b2_rise": "gold dominant, cool moonlight rim appears",
+   "b3_run_streak": "gold streaks over green-blue depth, first cyan spores",
+   "b4_run_pov": "green-blue corridor, gold flecks streaming past",
+   "b5_discover": "50/50 — gold god-rays above, cyan glyph-glow below",
+   "b6_leap": "cyan dominant for the first time, gold rim on the silhouette",
+   "b7_connect": "cyan dominant, cold crystalline whites",
+   "b8_consume": "cyan saturated, gold reduced to embers in the sphere",
+   "b9_reborn": "cyan database interior, golden eye-light as the only warm source — the merge"
+  }
+ },
+ "continuity": {
+  "prop_registry": {
+   "mushrooms": "red and blue polka-dot caps only; count and placement may vary, colors may not",
+   "glyphs": "the four glyphs of {glyphset} and no others, always crisp, always cyan",
+   "eye_light": "{eye_light} — identical color words in b1 and b9; this is the match-cut"
+  },
+  "chain_vs_restage": "Chain (prev_last_frame) only when the shot continues the same composition (b1→b2, b7→b8). Restage via FLUX whenever location, angle, or scale jumps — chaining across a location cut inherits generation damage for no continuity gain.",
+  "identity_rule": "The face appears fully only in b1, b2, b9. Every mid-journey beat hides it (profile silhouette, POV, from-behind, backlit) — locomotion and identity are never risked in the same shot.",
+  "match_cut": "b1 and b9 share the same beat grammar: eyes open with {eye_light}, gaze settles into the camera, slow push-in. Same duration, same framing intent. The audience must feel the rhyme."
+ },
+ "sampler_defaults": {
+  "expression": {
+   "steps": 30,
+   "cfg": 5.0,
+   "notes": "as proven in run #1"
+  },
+  "ambient": {
+   "steps": 30,
+   "cfg": 5.0,
+   "notes": "as proven in run #1"
+  },
+  "locomotion_implied": {
+   "steps": 32,
+   "cfg": 4.5,
+   "notes": "slightly lower cfg reduces overcommitment to literal motion verbs; the world supplies the speed"
+  },
+  "fluid": {
+   "steps": 32,
+   "cfg": 5.5,
+   "notes": "higher cfg holds the silhouette rigid while the liquid moves"
+  },
+  "attempt_2_jitter": "fresh seed; cfg +/-0.5 within [4.0, 6.0]; steps +/-4 within [25, 36]; prompt receives the judge's correction",
+  "attempt_3_policy": "fresh seed; swap motion_prompt for collapse_prompt; cfg to class default; this rung exists to pass, not to impress"
+ },
+ "beats": [
+  {
+   "id": "b1_awaken",
+   "story": "The tree man looks into the camera.",
+   "allegory": {
+    "visual": "A rooted spirit opens its eyes.",
+    "data_mapping": "The file at rest in the source system — captured, named, not yet requested by anything."
+   },
+   "emotional_beat": "stillness broken by attention",
+   "motion_class": "expression",
+   "duration_frames": 121,
+   "conditioning": {
+    "type": "first_last",
+    "start": "character_sheet.png",
+    "end": "sheet_awake.png",
+    "source": "canonical sheet (asleep) -> FLUX awake variant (eyes open)",
+    "notes": "v3.2: eyelid-opening is endpoint-conditioned (Wan2.1 FLF2V-14B) — the awakening happens by construction; research pattern A"
+   },
+   "cinematography": {
+    "shot_size": "medium close-up",
+    "angle": "eye level, slightly low — the audience looks up at something ancient",
+    "camera_move": "slow push-in, single axis, no drift",
+    "lens_feel": "35mm equivalent, shallow depth, background mushrooms soft",
+    "lighting": "practical glow from mushrooms below, moonlight top-down; the eye-glow becomes the key light as it opens"
+   },
+   "motion_prompt": "{subject}'s eyes slowly open, emitting {eye_light} that spreads softly across the carved features. Its gaze gently shifts to meet the camera, expression softening into quiet recognition. The face remains fixed in place; only the expression, the gaze, and the light around it change. The surrounding {ambient} holds almost still. Slow gentle push-in, smooth fluid motion, cinematic, high detail, stable face.",
+   "collapse_prompt": "Only the eyes open, glowing with {eye_light}. Nothing else in the frame moves. The glow breathes slowly. Slow gentle push-in, cinematic, high detail, stable face.",
+   "negative_prompt": "identity change, different character, morphing into another object, melted limbs, extra limbs, flicker, teleporting, jump cut, camera shake, mushrooms growing, background changes",
+   "fixed": [
+    "face position",
+    "background composition",
+    "framing"
+   ],
+   "judge": {
+    "fidelity_question": "Do the eyes open with a warm glow and does the gaze end on the camera?",
+    "must_show": [
+     "eyes transitioning closed-to-open or dim-to-lit",
+     "gaze directed at lens by final frames",
+     "stable carved face throughout"
+    ],
+    "must_not_show": [
+     "face position sliding in frame",
+     "eye glow ballooning into a flare that erases the face",
+     "new objects appearing"
+    ],
+    "identity_check": "strict — this beat defines the reference face",
+    "known_failure_modes": [
+     "Sauron-eye overglow (run #1, [02]): glow consumes facial geometry",
+     "gaze drifting past camera instead of locking"
+    ]
+   },
+   "transition_out": {
+    "type": "hard_cut",
+    "timing": "cut on the first root-crack SFX of b2",
+    "note": "sound leads picture into the rise"
+   }
+  },
+  {
+   "id": "b2_rise",
+   "story": "The treeman stands up.",
+   "allegory": {
+    "visual": "The earth loses its grip on the spirit.",
+    "data_mapping": "Extraction — the file torn loose from the source system that held it."
+   },
+   "emotional_beat": "effort, rupture, commitment",
+   "motion_class": "locomotion_implied",
+   "duration_frames": 121,
+   "conditioning": {
+    "type": "prev_last_frame",
+    "source": "b1_awaken final frame",
+    "notes": "same composition continues — chaining is safe here"
+   },
+   "cinematography": {
+    "shot_size": "medium, widening as the camera tilts",
+    "angle": "starts eye level, ends low angle looking up",
+    "camera_move": "slow upward tilt following the rise — the camera move sells the stand more than the body does",
+    "lens_feel": "same 35mm; dust motes catch the light",
+    "lighting": "moonlight shafts strengthen as the canopy opens above the rising trunk"
+   },
+   "motion_prompt": "The earth loses its grip: roots tear free of the soil in slow motion, dirt and leaves cascading off the trunk as it tilts upright. Branches brace against the ground and push. The carved face stays fixed and forward the entire time. Dust drifts upward through shafts of moonlight. The camera tilts slowly upward, following the rise, smooth continuous motion, cinematic, high detail.",
+   "collapse_prompt": "Roots strain and crack, earth crumbles at the base of the trunk, the canopy shudders and dust drifts upward through moonlight. The trunk barely shifts. The camera tilts slowly upward. Cinematic, high detail, stable face.",
+   "negative_prompt": "identity change, different character, morphing into another object, melted limbs, extra limbs, flicker, teleporting, jump cut, walking, running, turning around, face changing expression",
+   "fixed": [
+    "face orientation",
+    "character identity",
+    "mushroom colors"
+   ],
+   "judge": {
+    "fidelity_question": "Does the figure visibly begin to rise or strain upward while roots separate from the earth?",
+    "must_show": [
+     "root or soil separation",
+     "upward trunk movement OR visible upward strain",
+     "camera tilt upward"
+    ],
+    "must_not_show": [
+     "trunk splitting into legs",
+     "the face rotating away",
+     "a completed walk cycle"
+    ],
+    "identity_check": "strict",
+    "known_failure_modes": [
+     "trunk morphing into humanoid legs mid-rise",
+     "rise resolving as camera-only motion with a frozen subject — acceptable at collapse rung only"
+    ]
+   },
+   "transition_out": {
+    "type": "cut_on_action",
+    "timing": "cut before the rise completes",
+    "note": "the stand finishes offscreen; b3 opens already at speed — film grammar covers what the model cannot"
+   }
+  },
+  {
+   "id": "b3_run_streak",
+   "story": "The treeman runs through the enchanted forest (third person).",
+   "allegory": {
+    "visual": "The spirit at full speed between the trees.",
+    "data_mapping": "Data in transit — bytes on the wire through the source network."
+   },
+   "emotional_beat": "release, velocity, joy",
+   "motion_class": "locomotion_implied",
+   "duration_frames": 81,
+   "conditioning": {
+    "type": "flux_keyframe",
+    "source": "keyframe_prompt below",
+    "notes": "restage — location and scale jump from b2; chaining would inherit damage for nothing"
+   },
+   "keyframe": {
+    "prompt": "{subject_anchor} in full stride, profile view, frozen mid-step between the trees of {terrain}, limbs trailing motion-blurred streaks of leaves and golden light, cinematic side-on tracking composition, volumetric fog between trunks, shallow depth of field, {palette}, gold streaks over deep green-blue",
+    "negative": "frontal face, portrait, standing still, cartoon, low detail",
+    "composition": "subject on left third moving rightward, long negative space ahead of him — room to run into",
+    "identity_conditioning": "subject_anchor verbatim; if IP-Adapter/Redux is wired, condition on the source photo at low strength for silhouette shape only"
+   },
+   "cinematography": {
+    "shot_size": "wide",
+    "angle": "side-on, tracking",
+    "camera_move": "fast lateral track matching the figure — in practice the figure holds and the world sweeps",
+    "lens_feel": "longer lens compression, foreground trunks whipping past as soft streaks",
+    "lighting": "strobing moonlight gaps between trunks — natural motion flicker that reads as speed, not artifact"
+   },
+   "motion_prompt": "The camera tracks fast alongside the striding figure. Trees and glowing mushrooms sweep past in the foreground and background, leaves whirl in the wake, golden light streaks trail behind the moving silhouette. The figure's silhouette holds its powerful mid-stride pose while the entire forest rushes past; the mossy ground blurs beneath. Smooth continuous lateral motion, cinematic, high detail.",
+   "collapse_prompt": "The figure holds perfectly still in its mid-stride pose while the forest rushes past around it, leaves whirling, golden light streaking. The ground blurs beneath. Smooth continuous lateral camera motion, cinematic, high detail.",
+   "negative_prompt": "identity change, different character, morphing into another object, melted limbs, extra limbs, flicker, teleporting, jump cut, face close-up, limbs cycling, frontal view",
+   "fixed": [
+    "stride pose",
+    "silhouette shape",
+    "screen direction left-to-right"
+   ],
+   "judge": {
+    "fidelity_question": "Does the shot read as a figure moving fast through the forest, regardless of how the speed is achieved?",
+    "must_show": [
+     "strong lateral environmental motion",
+     "intact striding silhouette",
+     "trailing leaves or light streaks"
+    ],
+    "must_not_show": [
+     "limbs attempting a run cycle and smearing",
+     "silhouette dissolving into the streaks",
+     "screen direction reversing"
+    ],
+    "identity_check": "relaxed — silhouette-level only; the face is deliberately not readable here",
+    "known_failure_modes": [
+     "run #1 b2_leap class of failure: the model animates the limbs literally and melts them — the prompt must keep the pose HELD"
+    ]
+   },
+   "transition_out": {
+    "type": "xfade",
+    "duration_s": 0.3,
+    "note": "short blend into the POV — the cut lands like a whip-pan into his eyes"
+   }
+  },
+  {
+   "id": "b4_run_pov",
+   "story": "The treeman runs through the enchanted forest (his eyes).",
+   "allegory": {
+    "visual": "The forest as he devours it.",
+    "data_mapping": "Inside the pipe — throughput, the corridor of hops between source and landing zone."
+   },
+   "emotional_beat": "immersion — the audience becomes the file",
+   "motion_class": "ambient",
+   "duration_frames": 81,
+   "conditioning": {
+    "type": "flux_keyframe",
+    "source": "keyframe_prompt below",
+    "notes": "pure camera locomotion; statistically the safest shot in the film"
+   },
+   "keyframe": {
+    "prompt": "First-person view inside {terrain} at night: a corridor of ancient glowing trunks receding into fog, luminous spores hanging in the air, gnarled roots crossing a mossy path below, gaps of moonlit canopy above, deep perspective vanishing point, {palette}, green-blue depth with drifting gold flecks",
+    "negative": "figures, people, faces, hands, text, flat composition",
+    "composition": "strong single-point perspective, path dead center, vanishing point slightly above frame middle",
+    "identity_conditioning": "none — no character in frame"
+   },
+   "cinematography": {
+    "shot_size": "POV wide",
+    "angle": "low — a running creature's eye height, not a drone",
+    "camera_move": "fast forward dolly with subtle vertical bob",
+    "lens_feel": "wide lens, edges streaking",
+    "lighting": "canopy strobe overhead, spore glow streaming past like embers"
+   },
+   "motion_prompt": "First-person sprint: the camera rushes forward low over the mossy roots, trees whipping past on both sides, glowing spores streaking by like embers, canopy light flickering overhead, fog parting ahead. A subtle rhythmic bob suggests footfalls. The horizon stays steady, the motion smooth and continuous, cinematic, high detail.",
+   "collapse_prompt": "The camera glides forward steadily along the forest path, trees drifting past on both sides, glowing spores streaming gently by, fog parting ahead. Horizon steady, smooth continuous motion, cinematic, high detail.",
+   "negative_prompt": "figures, people, faces, hands, morphing, flicker, jitter, static image, jump cut, camera shake, horizon tilt",
+   "fixed": [
+    "horizon level",
+    "forward screen direction"
+   ],
+   "judge": {
+    "fidelity_question": "Does the camera travel forward through the forest at speed?",
+    "must_show": [
+     "sustained forward motion",
+     "environment parallax on both sides",
+     "steady horizon"
+    ],
+    "must_not_show": [
+     "direction reversal",
+     "any figure or face",
+     "freeze frames"
+    ],
+    "identity_check": "none",
+    "known_failure_modes": [
+     "forward dolly decaying into a slow drift — passes QC but undercuts tempo; judge should flag 'insufficient speed' as a soft issue"
+    ]
+   },
+   "transition_out": {
+    "type": "hard_cut",
+    "timing": "cut at maximum speed to the total stillness of b5",
+    "note": "velocity into silence — the awe is manufactured by the edit"
+   }
+  },
+  {
+   "id": "b5_discover",
+   "story": "The treeman discovers and finds blob storage.",
+   "allegory": {
+    "visual": "A clearing, a black lake standing in the air.",
+    "data_mapping": "The landing zone beheld — the object store container, vast and indifferent, glyphs of metadata drifting on its skin."
+   },
+   "emotional_beat": "awe, arrest, smallness",
+   "motion_class": "ambient",
+   "duration_frames": 121,
+   "conditioning": {
+    "type": "flux_keyframe",
+    "source": "keyframe_prompt below",
+    "notes": "restage; the figure faces away — identity risk zero by design"
+   },
+   "keyframe": {
+    "prompt": "A vast forest clearing at night within {terrain}: {vessel}, god-rays of gold breaking through the canopy above while cyan glyph-light pools below, {subject_anchor} seen from behind at the lower edge of frame, small against the sphere, mirror-still water doubling the scene, {palette}",
+    "negative": "figure facing camera, visible face, daylight, crowds, text",
+    "composition": "sphere occupies upper two thirds, figure bottom-left at one-tenth frame height — scale is the subject of the shot",
+    "identity_conditioning": "subject_anchor verbatim, back view stated twice"
+   },
+   "cinematography": {
+    "shot_size": "extreme wide",
+    "angle": "slightly low, over the figure's shoulder-height toward the sphere",
+    "camera_move": "slow push-in past the figure",
+    "lens_feel": "deep focus — everything sharp; awe needs clarity",
+    "lighting": "the 50/50 palette stop: gold above, cyan below, the figure rim-lit by both"
+   },
+   "motion_prompt": "Slow push-in past the small motionless figure toward the immense sphere. Its liquid obsidian surface undulates in slow heavy ripples, cyan glyphs drifting across it, reflections trembling in the mirror pool below. God-rays shift almost imperceptibly through the canopy. The figure stands still in awe, seen from behind. Smooth fluid motion, cinematic, high detail.",
+   "collapse_prompt": "The sphere's liquid surface ripples slowly, glyphs drifting across it, reflections trembling in the pool below. Everything else holds perfectly still. Slow gentle push-in, cinematic, high detail.",
+   "negative_prompt": "figure turning around, face visible, identity change, morphing into another object, melted limbs, extra limbs, flicker, jump cut, sphere deforming, daylight",
+   "fixed": [
+    "figure position and facing",
+    "sphere position",
+    "waterline"
+   ],
+   "judge": {
+    "fidelity_question": "Is a small figure beholding an enormous liquid sphere, and does the sphere's surface visibly live?",
+    "must_show": [
+     "scale contrast between figure and sphere",
+     "surface undulation or glyph drift",
+     "figure remaining back-to-camera"
+    ],
+    "must_not_show": [
+     "the figure turning",
+     "the sphere drifting or shrinking",
+     "glyphs multiplying into noise"
+    ],
+    "identity_check": "silhouette only",
+    "known_failure_modes": [
+     "run #1 [05] miscast class: foreground props stealing the subject slot — the figure must be pinned as {subject_anchor}, the sphere as {vessel}, never swapped"
+    ]
+   },
+   "transition_out": {
+    "type": "xfade",
+    "duration_s": 0.5,
+    "note": "dissolve into the leap keyframe's low angle"
+   }
+  },
+  {
+   "id": "b6_leap",
+   "story": "The treeman jumps into the blob storage.",
+   "allegory": {
+    "visual": "He leaps — and the lake rises to receive him.",
+    "data_mapping": "PUT: the storage client streams the object in; the store reaches for the data as much as the data reaches for the store."
+   },
+   "emotional_beat": "surrender",
+   "motion_class": "fluid",
+   "duration_frames": 81,
+   "conditioning": {
+    "type": "flux_keyframe",
+    "source": "keyframe_prompt below",
+    "notes": "the beat run #1 could not pass as locomotion; recast so the LIQUID performs and the figure is a rigid backlit silhouette"
+   },
+   "keyframe": {
+    "prompt": "{subject_anchor} silhouetted mid-leap toward {vessel}, body a rigid dark shape backlit by the sphere's cyan glow, arcs of liquid onyx already rising from the sphere to meet the figure, suspended droplets hanging in the air, rim light tracing the carved profile, dramatic low angle from the pool's edge, {palette}, cyan dominant with gold rim",
+    "negative": "readable facial detail, frontal face, figure standing on ground, cartoon, daylight",
+    "composition": "figure upper-left descending toward sphere lower-right along a clean diagonal; the rising liquid arcs complete the diagonal from below",
+    "identity_conditioning": "silhouette fidelity only — profile nose hook and trunk mushroom bumps are the recognition features at this distance"
+   },
+   "cinematography": {
+    "shot_size": "wide",
+    "angle": "low, from the pool's edge — the audience is beneath the surrender",
+    "camera_move": "near-locked, a breath of drift",
+    "lens_feel": "slight slow-motion feel, droplets legible",
+    "lighting": "sphere is the sole key light; figure fully silhouetted"
+   },
+   "motion_prompt": "The liquid sphere surges upward in a smooth arc and engulfs the silhouetted figure in slow motion. Ripples radiate outward across the obsidian surface, suspended droplets fold inward toward the point of contact, and the cyan glyphs pulse once, brightly, as the surface seals. The silhouette stays rigid throughout — the liquid does all the moving. Smooth fluid motion, cinematic, high detail.",
+   "collapse_prompt": "Concentric ripples spread across the sealed surface of the sphere, glyphs pulsing brighter, suspended droplets raining slowly back into the mirror pool. Cinematic, high detail, smooth fluid motion.",
+   "negative_prompt": "identity change, different character, extra limbs, limbs separating, figure dissolving before contact, flicker, teleporting, jump cut, splash whiteout, sphere disappearing",
+   "fixed": [
+    "silhouette pose",
+    "sphere position",
+    "diagonal composition"
+   ],
+   "judge": {
+    "fidelity_question": "Does the liquid rise and take the figure in, with the surface sealing after?",
+    "must_show": [
+     "liquid moving toward or around the figure",
+     "a moment of engulfment or contact",
+     "surface sealing or rippling after"
+    ],
+    "must_not_show": [
+     "the figure's limbs animating a jump cycle",
+     "the figure dissolving in mid-air before the liquid touches it",
+     "the sphere losing volume or vanishing"
+    ],
+    "identity_check": "silhouette only",
+    "known_failure_modes": [
+     "run #1 [07]: prompt commanded a morph its own negative forbade — this recast never asks the figure to transform, only to be received"
+    ]
+   },
+   "transition_out": {
+    "type": "xfade",
+    "duration_s": 1.0,
+    "note": "long dissolve — time passes; the forest holds the sealed sphere"
+   }
+  },
+  {
+   "id": "b7_connect",
+   "story": "Snowflake EDW integration layer connects through the enchanted forest to the blob.",
+   "allegory": {
+    "visual": "The database reaches down and threads the forest with light.",
+    "data_mapping": "Storage integration + external stage: the EDW binds to the data in place — filaments are the integration layer; the orbiting engines are virtual warehouses, compute separated from storage."
+   },
+   "emotional_beat": "order arriving, gently",
+   "motion_class": "ambient",
+   "duration_frames": 121,
+   "conditioning": {
+    "type": "flux_keyframe",
+    "source": "keyframe_prompt below — stage fresh",
+    "notes": "restage — the run #1 palace asset is retired; stage the database structure fresh"
+   },
+   "keyframe": {
+    "prompt": "{edw} above the canopy of {terrain}, dozens of {filament_style} descending from the underside of its lowest table-planes, threading BETWEEN the ancient trunks — passing through the forest, not over it — converging onto {vessel} in the clearing below, one detached crystal engine drifting in toward the structure's core, night, volumetric light where filaments pierce the canopy, {palette}, cold crystalline whites and cyans, glowing row-and-column grids legible on every plane",
+    "negative": "castle, palace, towers, spires, filaments passing above the treeline only, figures, faces, daylight, text",
+    "composition": "vertical triptych: database structure top fifth with its grid-planes readable, forest middle three fifths carrying the filament threads, sphere bottom fifth — the forest is the network fabric and owns most of the frame",
+    "identity_conditioning": "none — no character in frame"
+   },
+   "cinematography": {
+    "shot_size": "extreme wide, vertical emphasis (the 9:16 frame finally works FOR the shot)",
+    "angle": "level, monumental",
+    "camera_move": "slow lateral drift, almost imperceptible",
+    "lens_feel": "deep focus, architectural",
+    "lighting": "filaments are the light source of the middle world; trunks rim-lit where threads pass"
+   },
+   "motion_prompt": "Filaments of light descend from the underside of the database's lowest planes and thread between the trunks of the forest, docking one by one onto the sphere's surface with soft pulses of cyan. The stacked grid-planes glint slowly, rows of cells flickering in patient sequence; a detached crystal engine drifts in and docks against the structure's core. Canopy leaves stir only where the light passes through them. The sphere answers each docking with a faint ripple. The camera drifts laterally, slow and steady. Smooth fluid motion, cinematic, high detail.",
+   "collapse_prompt": "The filaments glow and pulse softly along their length between the database structure and the sphere; leaves stir faintly where the light passes; the grid-planes glint. Slow lateral camera drift, cinematic, high detail.",
+   "negative_prompt": "castle, palace, figures, faces, morphing, flicker, jitter, static image, jump cut, filaments breaking, filaments waving like ropes, structure drifting, grids dissolving",
+   "fixed": [
+    "structure position",
+    "sphere position",
+    "filament routing between trunks"
+   ],
+   "judge": {
+    "fidelity_question": "Do the filaments visibly connect the database structure to the sphere THROUGH the forest, and does the structure read as stacked gridded planes rather than a castle?",
+    "must_show": [
+     "filaments threaded among trunks, not skimming the canopy",
+     "at least one visible docking pulse",
+     "row/column grids legible on the structure's planes",
+     "both structure and sphere in frame throughout"
+    ],
+    "must_not_show": [
+     "castle or palace architecture — spires, towers, battlements",
+     "filaments detaching or snapping",
+     "either endpoint drifting out of frame"
+    ],
+    "identity_check": "none",
+    "known_failure_modes": [
+     "FLUX defaulting 'crystalline structure' back toward castle architecture — the negative and the fidelity question both police it",
+     "model routing filaments over the treeline because it is easier — 'through the enchanted forest' is the user's sentence and the fidelity question enforces it"
+    ]
+   },
+   "transition_out": {
+    "type": "none",
+    "timing": "continuous",
+    "note": "b8 chains directly — same composition, the flow simply begins"
+   }
+  },
+  {
+   "id": "b8_consume",
+   "story": "The image is consumed.",
+   "allegory": {
+    "visual": "The lake gives its light up the threads, and the grids drink it in.",
+    "data_mapping": "Snowpipe fires on the arrival event; COPY streams the object up; grid cells illuminating row by row are the write; beams from the horizon striking the docked engines are queries at scale."
+   },
+   "emotional_beat": "fulfillment — the machinery breathing",
+   "motion_class": "ambient",
+   "duration_frames": 121,
+   "conditioning": {
+    "type": "prev_last_frame",
+    "source": "b7_connect final frame",
+    "notes": "identical composition, chaining is correct — run #1 [11] proved this exact grammar"
+   },
+   "cinematography": {
+    "shot_size": "same extreme wide held",
+    "angle": "level, monumental",
+    "camera_move": "locked or breathing only — the motion belongs to the data",
+    "lens_feel": "deep focus",
+    "lighting": "gold drains from the sphere as cyan streams rise; the palette completes its migration"
+   },
+   "motion_prompt": "{glyphset} drift upward from the sphere in thin steady streams along the filaments, into the underside of the database's lowest plane. Inside the translucent planes, grid cells illuminate row by row as the streams arrive — the image being written. Dozens of faint light-beams from the horizon strike the docked crystal engines — queries arriving at scale. The sphere's inner gold dims ember by ember as the streams rise; the grids brighten in answer. Smooth fluid motion, cinematic, high detail.",
+   "collapse_prompt": "Thin streams of glyphs drift slowly upward along the filaments from the sphere into the database's lowest plane; rows of grid cells light up in sequence; faint beams touch the structure from the horizon. Cinematic, high detail.",
+   "negative_prompt": "castle, palace, face distortion, morphing, warped hands, extra fingers, flicker, jitter, static image, glyphs falling downward, filaments breaking, structure dimming, grids scrambling",
+   "fixed": [
+    "composition",
+    "filament paths",
+    "upward stream direction"
+   ],
+   "judge": {
+    "fidelity_question": "Do glyph-streams flow UPWARD from sphere into the database while grid cells visibly illuminate in sequence?",
+    "must_show": [
+     "sustained upward glyph flow",
+     "grid cells lighting row by row",
+     "horizon beams touching the structure or its engines"
+    ],
+    "must_not_show": [
+     "streams reversing or raining down",
+     "glyphs blurring into featureless light",
+     "the sphere vanishing entirely",
+     "castle architecture"
+    ],
+    "identity_check": "none",
+    "known_failure_modes": [
+     "direction ambiguity — up must be stated and judged; run #1 [10] failed partly on glyph legibility",
+     "cells illuminating all at once instead of sequentially — the write should read as a process, not a flash"
+    ]
+   },
+   "transition_out": {
+    "type": "light_bloom",
+    "duration_s": 0.7,
+    "note": "the brightest beam blooms to white-cyan and resolves inside the database"
+   }
+  },
+  {
+   "id": "b9_reborn",
+   "story": "(Added beat) Inside the database, the image looks back.",
+   "allegory": {
+    "visual": "The face re-forms from ordered light and opens its eyes.",
+    "data_mapping": "Lineage: the file is now rows — queryable, transformed, and still itself. The face assembled from table cells is identity preserved through ingestion."
+   },
+   "emotional_beat": "recognition — the rhyme with b1 lands",
+   "motion_class": "expression",
+   "duration_frames": 121,
+   "conditioning": {
+    "type": "flux_keyframe",
+    "source": "keyframe_prompt below",
+    "notes": "the second and final full-face beat; if any identity conditioning (IP-Adapter/Redux/PuLID) is available, spend it here — the rhyme fails if this is a stranger"
+   },
+   "keyframe": {
+    "prompt": "Interior of {edw}: towering translucent table-planes receding into depth on both sides, each etched with glowing grids of rows and columns, dense blocks of light stacked within them; at dead center, the carved smiling wooden face of {subject_anchor} half-assembled from illuminated grid cells of the nearest plane — each lit cell a fragment of the face, eyes still closed, symmetrical one-point composition, {palette}, cyan interior with the first hint of gold gathering behind the closed eyes",
+    "negative": "castle hall, throne room, columns, open eyes, complete face, human face, asymmetry, exterior, daylight, text",
+    "composition": "dead-center face, lattice vanishing point directly behind it — cathedral symmetry",
+    "identity_conditioning": "subject_anchor verbatim PLUS face-reference conditioning from the b1 source frame if the rig supports it — this is the beat that must match"
+   },
+   "cinematography": {
+    "shot_size": "medium close-up — mirror of b1",
+    "angle": "eye level, slightly low — mirror of b1",
+    "camera_move": "slow push-in, single axis — mirror of b1",
+    "lens_feel": "shallow depth returns; the grids soften behind the face",
+    "lighting": "cyan ambient hall; the eye-glow, when it comes, is the only gold in the frame"
+   },
+   "motion_prompt": "Illuminated grid cells converge and the carved face resolves into focus between the glowing table-planes, each feature assembling from lit cells. Its eyes open with {eye_light} — the same warm gold as before — and its gaze settles into the camera. Only the face and the flowing cells move; the planes hold still. Slow gentle push-in, smooth fluid motion, cinematic, high detail, stable face.",
+   "collapse_prompt": "The lit grid cells settle into stillness and the carved face's eyes open with {eye_light}, gaze meeting the camera. Nothing else moves. Slow gentle push-in, cinematic, high detail, stable face.",
+   "negative_prompt": "castle hall, identity change, different character, human face, morphing into another object, melted features, extra limbs, flicker, teleporting, jump cut, grids collapsing, cell noise",
+   "fixed": [
+    "interior composition",
+    "face centered",
+    "eye light color words identical to b1"
+   ],
+   "judge": {
+    "fidelity_question": "Does the face assemble from illuminated grid cells, open its eyes with warm golden light, and end looking at the camera — and is it recognizably the SAME character as b1?",
+    "must_show": [
+     "grid cells converging into facial features",
+     "eyes opening with warm gold",
+     "final gaze on the lens"
+    ],
+    "must_not_show": [
+     "a generic or human face replacing the character",
+     "the gold reading as cyan",
+     "the grid geometry warping during the reform",
+     "castle or palace interior"
+    ],
+    "identity_check": "strict, cross-beat — judge should be shown a b1 reference frame alongside b9 samples",
+    "known_failure_modes": [
+     "FLUX drawing a lookalike rather than the character — the run #1 gap in character-reference continuity lands hardest on exactly this beat"
+    ]
+   },
+   "transition_out": {
+    "type": "hold_and_fade",
+    "duration_s": 1.0,
+    "note": "hold the locked gaze a full second before fading — let the rhyme breathe"
+   }
+  }
+ ],
+ "assembly": {
+  "order": [
+   "b1_awaken",
+   "b2_rise",
+   "b3_run_streak",
+   "b4_run_pov",
+   "b5_discover",
+   "b6_leap",
+   "b7_connect",
+   "b8_consume",
+   "b9_reborn"
+  ],
+  "short_cut": [
+   "b1_awaken",
+   "b3_run_streak",
+   "b5_discover",
+   "b6_leap",
+   "b7_connect",
+   "b8_consume"
+  ],
+  "teaser_cut": [
+   "b4_run_pov",
+   "b6_leap",
+   "b9_reborn"
+  ],
+  "pacing_curve": "121-121-81-81-121-81-121-121-121 — long/long, fast/fast, long, fast, long/long/long: two contemplative bookends around a kinetic spine",
+  "transitions_per_boundary": "each beat carries its own transition_out; the assembler should read them instead of applying a global xfade",
+  "target_length_note": "full cut ≈ 44s @24fps pre-interpolation; short_cut ≈ 27s; teaser_cut ≈ 12s for feed hooks",
+  "audio_note": "sound_design fields are forward-looking data for an audio node — the motif-migration concept (wood timbre = source world, glass timbre = warehouse world, same melody throughout) is the sonic version of CASTING LAW: one identity, changing substrate"
+ },
+ "cost_model": {
+  "expected_attempts": {
+   "b1_awaken": 1.0,
+   "b2_rise": 2.5,
+   "b3_run_streak": 2.0,
+   "b4_run_pov": 1.0,
+   "b5_discover": 1.2,
+   "b6_leap": 2.0,
+   "b7_connect": 1.2,
+   "b8_consume": 1.0,
+   "b9_reborn": 1.5
+  },
+  "budget_note": "≈ 12-13 generation passes expected for 9 beats at run #1 pass rates; keyframes add 5 FLUX renders (b3, b4, b5, b6, b7 exterior, b9 interior). Schedule ≈ 2.5h GPU for the full cut before interpolation."
+ },
+ "changelog": "v3: the destination is the DATABASE, not a palace. {citadel} slot retired; {edw} added. Exterior reads as a six-armed structure of stacked table-planes (row/column grids, micro-partition blocks) with orbiting compute engines (virtual warehouses). b8 visualizes the write: grid cells illuminating row by row. b9: the face reassembles from table cells.",
+ "character_sheet": {
+  "prompt": "cinematic fantasy character portrait faithfully derived from the reference photo: an ancient gentle tree-spirit with BOTH EYES GENTLY CLOSED, smooth rounded wooden eyelids fully shut and at rest, a VERY LONG protruding branch nose like a bent bough — its signature feature, a soft closed-lip serene smile with no teeth visible, carved wooden face of {palette} bark, ivy and fern brows, red and blue polka-dot mushrooms glowing on its trunk and around it, {subject_anchor}, enchanted night forest behind, medium close-up at eye level, warm practical mushroom glow from below, painterly photorealism, high detail",
+  "negative": "open eyes, visible eyeballs, glowing eyes, teeth, grin, human face, short nose, cartoon flatness, daylight, text",
+  "base": "photo",
+  "strength": 0.74,
+  "notes": "v3.1: the canonical character design — the photo is the design SOURCE, this sheet is the film's identity. Real drawable eyelids make b1's contract physically satisfiable; the sheet is also the judge's reference frame for every strict identity check."
+ }
+}
