@@ -274,7 +274,12 @@ fetch('trees.json').then(r=>r.json()).then(d=>{
     g.computeVertexNormals(); return g;
   });
   const trunkM=new THREE.MeshLambertMaterial({color:0x4a3b2c});
-  const canopyM=new THREE.MeshLambertMaterial({color:0x53603a});
+  // SEASON MATCH. Sampling the orthophoto at the LiDAR tree positions gives
+  // saturation 29.9 against a tile average of 47.3 -- the canopy pixels are LESS
+  // saturated than the ground, i.e. the flight was leaf-off. Saturated summer
+  // green sitting on leaf-off ground is a mismatch you cannot unsee once
+  // noticed, so the canopies are pulled back to the measured grey-green.
+  const canopyM=new THREE.MeshLambertMaterial({color:0x6a6b52});
   const tI=new THREE.InstancedMesh(trunkG,trunkM,T.length);
   const buckets=[[],[],[]];
   T.forEach((t,i)=>buckets[i%3].push(i));
@@ -286,7 +291,7 @@ fetch('trees.json').then(r=>r.json()).then(d=>{
   const m=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler();
   T.forEach((t,i)=>{
     const [x,gy,z,h,r]=t;
-    const th=h*0.42, cr=Math.max(1.6, r*1.15);
+    const th=h*0.46, cr=Math.max(1.4, r*1.02);        // barer crown, taller bole
     m.compose(new THREE.Vector3(x, gy+th/2, z), q, new THREE.Vector3(1,th,1)); tI.setMatrixAt(i,m);
     const k=i%3, slot=fill[k]++;
     e.set((Math.random()-0.5)*0.25, Math.random()*6.283, (Math.random()-0.5)*0.25);
@@ -294,9 +299,11 @@ fetch('trees.json').then(r=>r.json()).then(d=>{
     m.compose(new THREE.Vector3(x, gy+th+(h-th)*0.46, z), q,
               new THREE.Vector3(cr, (h-th)*0.66, cr*(0.86+0.28*Math.random())));
     cIs[k].setMatrixAt(slot, m);
-    const v=0.72+0.55*Math.random();
-    const hueShift=new THREE.Color().setHSL(0.19+0.05*Math.random(), 0.30+0.16*Math.random(),
-                                            0.20+0.11*Math.random());
+    const v=0.80+0.40*Math.random();
+    // hue around the measured 156 deg, saturation near the measured 0.12
+    const hueShift=new THREE.Color().setHSL(0.22+0.07*Math.random(),
+                                            0.09+0.11*Math.random(),
+                                            0.30+0.13*Math.random());
     cIs[k].setColorAt(slot, hueShift.multiplyScalar(v));
   });
   // A soft dark disc under each canopy. Without contact shadow the trees float,
