@@ -24,6 +24,24 @@ import numpy as np
 from .proxies import _frames, all_proxies
 
 
+def device():
+    """Use the 4090 when it has room. Scoring models are small by design, but
+    'small' is not 'free' -- on a corpus of hundreds of clips the difference is
+    minutes per sweep. Falls back to CPU when the card is busy so scoring never
+    fights the generator for VRAM."""
+    import os
+    if os.environ.get("REFINERY_DEVICE"):
+        return os.environ["REFINERY_DEVICE"]
+    try:
+        import torch
+        if not torch.cuda.is_available():
+            return "cpu"
+        free, _ = torch.cuda.mem_get_info()
+        return "cuda" if free > 2 * 1024**3 else "cpu"
+    except Exception:
+        return "cpu"
+
+
 class Axis:
     name = "axis"
     tier = "proxy"
@@ -50,10 +68,13 @@ class Memorability(Axis):
         except Exception:
             return False
 
+    _dev = None
+
     def _model(self):
         if Memorability._m is None:
             from resmem import ResMem
-            Memorability._m = ResMem(pretrained=True).eval()
+            Memorability._dev = device()
+            Memorability._m = ResMem(pretrained=True).eval().to(Memorability._dev)
         return Memorability._m
 
     def score(self, path, proxies):
@@ -61,14 +82,15 @@ class Memorability(Axis):
         from PIL import Image
         from resmem import transformer
         m = self._model()
+        dev = Memorability._dev
         fs = _frames(path, n=8)
-        vals = []
-        for f in fs:
-            im = Image.fromarray(cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
-            with torch.no_grad():
-                vals.append(float(m(transformer(im).view(-1, 3, 227, 227)).item()))
+        batch = torch.cat([transformer(Image.fromarray(cv2.cvtColor(f, cv2.COLOR_BGR2RGB)))
+                           .view(-1, 3, 227, 227) for f in fs]).to(dev)
+        with torch.no_grad():
+            vals = [float(v) for v in m(batch).flatten().cpu()]
         return float(np.mean(vals)), {"per_frame": [round(v, 4) for v in vals],
-                                      "min": round(min(vals), 4), "max": round(max(vals), 4)}
+                                      "min": round(min(vals), 4), "max": round(max(vals), 4),
+                                      "device": dev}
 
 
 # -------------------------------------------------------------------- attention

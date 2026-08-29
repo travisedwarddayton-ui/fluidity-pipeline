@@ -16,6 +16,8 @@ def main():
     ap.add_argument("--out", default="corpus.json")
     ap.add_argument("--percentile", type=float, default=75.0)
     ap.add_argument("--corpus", default="")
+    ap.add_argument("--json", action="store_true",
+                    help="emit machine-readable JSON on stdout (the service contract)")
     a = ap.parse_args()
 
     if a.build_corpus:
@@ -33,6 +35,19 @@ def main():
     paths = ([a.target] if os.path.isfile(a.target)
              else sorted(p for e in ("mp4", "mov", "MOV", "jpg", "png")
                          for p in glob.glob(os.path.join(a.target, f"*.{e}"))))
+    if a.json:
+        out = []
+        for p in paths:
+            sc = score_file(p, targets)
+            row = {"path": p, "axes": sc.axes, "composite": sc.composite,
+                   "hard_flags": sc.hard_flags, "unmeasured": sc.unmeasured,
+                   "deficiencies": sc.deficiencies, "detail": sc.detail}
+            if spec:
+                row["pct"] = rank(sc, spec)
+            out.append(row)
+        print(json.dumps(out))
+        return
+
     for p in paths:
         sc = score_file(p, targets)
         line = f"{os.path.basename(p):34s} {sc.line()}"
