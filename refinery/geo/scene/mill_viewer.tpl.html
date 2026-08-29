@@ -1,0 +1,208 @@
+<meta charset="utf-8">
+<title>Inside the Mill</title>
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0a0a0d;
+  font-family:ui-monospace,"SF Mono",Menlo,monospace;color:#EEE7DE;-webkit-font-smoothing:antialiased}
+#cv{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#cv.drag{cursor:grabbing}
+#hud{position:fixed;left:26px;bottom:24px;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+#part{font-family:Georgia,serif;font-size:29px;letter-spacing:-.01em;margin-bottom:5px;
+  transition:opacity .35s}
+#note{font-size:12.5px;color:#B0A9B6;letter-spacing:.02em;max-width:46ch;line-height:1.55}
+#compass{position:fixed;right:26px;bottom:24px;text-align:right;pointer-events:none;
+  text-shadow:0 2px 10px rgba(0,0,0,.9)}
+#hdg{font-size:34px;color:#D89070;font-variant-numeric:tabular-nums;line-height:1}
+#hlab{font-size:10px;letter-spacing:.19em;color:#8A8290;margin-top:6px}
+#top{position:fixed;left:26px;top:22px;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+#top .t{font-family:Georgia,serif;font-size:19px;letter-spacing:.01em}
+#top .s{font-size:11px;color:#8A8290;letter-spacing:.13em;margin-top:5px;text-transform:uppercase}
+#help{position:fixed;right:26px;top:22px;font-size:11px;color:#8A8290;letter-spacing:.1em;
+  text-align:right;line-height:1.9;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+#help b{color:#D89070;font-weight:400}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:#0a0a0d;z-index:9;transition:opacity .7s}
+#load div{font-size:12px;letter-spacing:.22em;color:#6E6675;text-transform:uppercase}
+.rose{position:fixed;right:26px;bottom:96px;width:104px;height:104px;pointer-events:none;opacity:.9}
+</style>
+<div id="load"><div>entering the mill</div></div>
+<canvas id="cv"></canvas>
+<div id="top"><div class="t">De Kat &nbsp;&#183;&nbsp; Zaanse Schans</div>
+  <div class="s">52.4750 N &nbsp; 4.8178 E &nbsp;&#183;&nbsp; 25 May 2026</div></div>
+<div id="help">drag &nbsp;<b>look around</b><br>scroll &nbsp;<b>rise out of the mill</b><br>shift-drag &nbsp;<b>lean</b></div>
+<div id="hud"><div id="part">the drive floor</div><div id="note">Five photographs, each placed at the compass bearing it recorded. You are standing where the camera stood.</div></div>
+<svg class="rose" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#3a3540" stroke-width="1"/>
+<g id="ticks"></g><polygon id="needle" points="50,12 46,52 54,52" fill="#D89070"/>
+<circle cx="50" cy="50" r="3" fill="#D89070"/>
+<text x="50" y="9" text-anchor="middle" fill="#8A8290" font-size="8" font-family="monospace">N</text></svg>
+<div id="compass"><div id="hdg">203</div><div id="hlab">TRUE HEADING</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+const SHOTS = [
+  {id:"IMG_4242", hdg:203.4, part:"the drive floor",  note:"The great spur wheel, the upright shaft and the stones, all in one room. Every timber here is load-bearing."},
+  {id:"IMG_4244", hdg:251.1, part:"the drive side",   note:"Oak cogs meshing into the wallower. The teeth are individually cut, fitted, and meant to be replaced by hand."},
+  {id:"IMG_4243", hdg:255.4, part:"the upright shaft", note:"One timber carries the entire machine, from the cap above to the stones below."},
+  {id:"IMG_4245", hdg:329.6, part:"the teeth",        note:"Close enough to count them. Each cog is a separate piece of wood, wedged into the rim."},
+  {id:"IMG_4246", hdg:333.7, part:"the stones",       note:"Where the drivetrain ends and the flour begins."},
+];
+const RGB = RGB_DATA, DEP = DEP_DATA, SITE = SITE_DATA;
+
+const HFOV = 73.74 * Math.PI/180;           // 24 mm equivalent, from the file
+const AR   = 4/3;
+const R    = 6.0;                            // metres to the image plane
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a0a0d, 0.018);
+const cam = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 6000);   // the site is 1.5 km across; 400 clipped it entirely
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('cv'), antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const matBuild = new THREE.MeshBasicMaterial({color:0x4a4658});
+const matWater = new THREE.MeshBasicMaterial({color:0x1d4459});
+const matMill  = new THREE.MeshBasicMaterial({color:0x9a92a8});
+const matHere  = new THREE.MeshBasicMaterial({color:0xD89070});
+const VERT = `
+uniform sampler2D dmap; uniform float relief;
+varying vec2 vUv; varying float vD;
+void main(){
+  vUv = uv;
+  float d = texture2D(dmap, uv).r;
+  vD = d;
+  vec3 p = position;
+  p.z += (d - 0.5) * relief;          // push near pixels toward the viewer
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0);
+}`;
+const FRAG = `
+uniform sampler2D tex; uniform float fade; uniform float edge;
+varying vec2 vUv; varying float vD;
+void main(){
+  vec3 c = texture2D(tex, vUv).rgb;
+  float v = smoothstep(0.0,0.10,vUv.x)*smoothstep(1.0,0.90,vUv.x)
+          * smoothstep(0.0,0.10,vUv.y)*smoothstep(1.0,0.90,vUv.y);
+  gl_FragColor = vec4(c, v*fade);
+}`;
+
+// ── Zaanse Schans, at true scale, from OpenStreetMap ──────────────────────
+const site = new THREE.Group(); site.visible=false; scene.add(site);
+function ringShape(r){ const sh=new THREE.Shape();
+  sh.moveTo(r[0][0], r[0][1]); for(let i=1;i<r.length;i++) sh.lineTo(r[i][0], r[i][1]); return sh; }
+{
+  const gs=[];
+  SITE.buildings.forEach(b=>{
+    try{ const g=new THREE.ExtrudeGeometry(ringShape(b.r),{depth:b.h,bevelEnabled:false});
+         g.rotateX(-Math.PI/2); gs.push(g);}catch(e){}
+  });
+  const merged = THREE.BufferGeometryUtils ? null : null;
+  gs.forEach(g=>{ site.add(new THREE.Mesh(g, matBuild)); });
+  SITE.water.forEach(w=>{ try{
+    const g=new THREE.ShapeGeometry(ringShape(w)); g.rotateX(-Math.PI/2);
+    const m=new THREE.Mesh(g, matWater); m.position.y=0.25; site.add(m);}catch(e){} });
+  SITE.river.forEach(l=>{ const pts=l.map(p=>new THREE.Vector3(p[0],0.35,-p[1]));
+    site.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:0x2b4a63}))); });
+}
+const millMarks=[];
+SITE.mills.forEach((m,i)=>{
+  const here = m.d < 12;
+  const geo=new THREE.CylinderGeometry(here?4.0:2.8, here?6.4:4.4, here?34:26, 12);
+  const mesh=new THREE.Mesh(geo, here?matHere:matMill);
+  mesh.position.set(m.xy[0], (here?17:13), -m.xy[1]);
+  site.add(mesh); millMarks.push({mesh, ...m, here});
+});
+const loader = new THREE.TextureLoader();
+const panels = [];
+let loaded = 0;
+SHOTS.forEach((s,i)=>{
+  const w = 2*R*Math.tan(HFOV/2), h = w/AR;
+  const geo = new THREE.PlaneGeometry(w, h, 220, 165);
+  const tex = loader.load(RGB[s.id], onLoad), dep = loader.load(DEP[s.id], onLoad);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{tex:{value:tex}, dmap:{value:dep}, relief:{value:2.4}, fade:{value:1}},
+    vertexShader:VERT, fragmentShader:FRAG, transparent:true, depthWrite:true});
+  const m = new THREE.Mesh(geo, mat);
+  const a = s.hdg * Math.PI/180;                 // true bearing, clockwise from north
+  m.position.set(Math.sin(a)*R, 0, -Math.cos(a)*R);
+  m.lookAt(0,0,0);
+  scene.add(m);
+  panels.push({mesh:m, mat, ...s});
+});
+function onLoad(){ if(++loaded >= SHOTS.length*2){
+  const el=document.getElementById('load'); el.style.opacity=0; setTimeout(()=>el.remove(),800);} }
+
+// ── look / move ────────────────────────────────────────────────────────────
+let yaw = 203.4*Math.PI/180, pitch = 0, dist = 0, lean = new THREE.Vector2();
+let drag=false, sx=0, sy=0, shift=false;
+const cv = document.getElementById('cv');
+cv.addEventListener('pointerdown', e=>{drag=true; shift=e.shiftKey; sx=e.clientX; sy=e.clientY; cv.classList.add('drag'); cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerup',  e=>{drag=false; cv.classList.remove('drag');});
+cv.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const dx=(e.clientX-sx), dy=(e.clientY-sy); sx=e.clientX; sy=e.clientY;
+  if(shift){ lean.x = THREE.MathUtils.clamp(lean.x + dx*0.0026, -0.85, 0.85);
+             lean.y = THREE.MathUtils.clamp(lean.y - dy*0.0026, -0.55, 0.55); }
+  else { yaw -= dx*0.0036; pitch = THREE.MathUtils.clamp(pitch - dy*0.0032, -0.62, 0.62); }
+});
+let alt = 0;                                   // 0 = in the mill, 1 = over the village
+addEventListener('wheel', e=>{ alt = THREE.MathUtils.clamp(alt + e.deltaY*0.00075, 0, 1); }, {passive:true});
+addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); });
+
+// compass rose ticks
+const g=document.getElementById('ticks');
+for(let a=0;a<360;a+=15){ const r=a*Math.PI/180, o=(a%90===0)?9:5;
+  g.innerHTML += `<line x1="${50+Math.sin(r)*42}" y1="${50-Math.cos(r)*42}" x2="${50+Math.sin(r)*(42-o)}" y2="${50-Math.cos(r)*(42-o)}" stroke="#4a4450" stroke-width="1"/>`; }
+
+const partEl=document.getElementById('part'), noteEl=document.getElementById('note'),
+      hdgEl=document.getElementById('hdg'), needle=document.getElementById('needle');
+let cur=-1;
+function frame(){
+  requestAnimationFrame(frame);
+  const A = alt*alt*(3-2*alt);                       // eased ascent
+  const fwd = new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
+  const right = new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
+  const up = new THREE.Vector3(0,1,0);
+
+  // Two cameras, blended. Compounding offsets on one camera sent it off the map
+  // at altitude; an explicit orbital position cannot.
+  const inPos = right.clone().multiplyScalar(lean.x).add(up.clone().multiplyScalar(lean.y));
+  const inLook = inPos.clone().add(fwd);
+
+  const el = THREE.MathUtils.degToRad(46), rng = 810;   // fits the mill row: the site spans 1.5 km
+  const orbPos = new THREE.Vector3(
+      Math.sin(yaw)*Math.cos(el)*rng, Math.sin(el)*rng, -Math.cos(yaw)*Math.cos(el)*rng);
+  const orbLook = new THREE.Vector3(0,0,0);
+
+  cam.position.copy(inPos).lerp(orbPos, A);
+  const look = inLook.clone().lerp(orbLook, A);
+  cam.lookAt(look);
+  site.visible = A > 0.02;
+  scene.fog.density = 0.018*(1-A) + 0.00055*A;
+  // nearest panel by angle drives the caption and its own opacity
+  let bestI=0, bestD=9;
+  const hd = ((yaw*180/Math.PI)%360+360)%360;
+  const inside = THREE.MathUtils.clamp(1 - A/0.34, 0, 1);
+  panels.forEach((p,i)=>{
+    let d = Math.abs(((p.hdg-hd+540)%360)-180); d = 180-d;
+    const t = THREE.MathUtils.clamp((d-134)/28, 0, 1) * inside;   // only the frame you face
+    p.mat.uniforms.fade.value += (t - p.mat.uniforms.fade.value)*0.09;
+    const ang = Math.abs(((p.hdg-hd+540)%360)-180);
+    if(180-ang < bestD*0+9999 && ang < bestD){ bestD=ang; bestI=i; }
+  });
+  if(A>0.34){
+    if(cur!==-99){ cur=-99;
+      partEl.style.opacity=0; noteEl.style.opacity=0;
+      setTimeout(()=>{ partEl.textContent='Zaanse Schans';
+        noteEl.textContent = SITE.mills.length+' windmills stand along the Zaan. You were inside De Kat \u2014 the marked one \u2014 the only working windmill-powered paint mill left.';
+        partEl.style.opacity=1; noteEl.style.opacity=1; }, 220); }
+  } else if(bestI!==cur){ cur=bestI; const p=panels[cur];
+    partEl.style.opacity=0; noteEl.style.opacity=0;
+    setTimeout(()=>{ partEl.textContent=p.part; noteEl.textContent=p.note;
+      partEl.style.opacity=1; noteEl.style.opacity=1; }, 220); }
+  hdgEl.textContent = hd.toFixed(0).padStart(3,'0');
+  needle.setAttribute('transform', `rotate(${-hd} 50 50)`);
+  renderer.render(scene, cam);
+}
+frame();
+</script>
