@@ -1,0 +1,239 @@
+{
+ "corpus_dir": "corpus/demo",
+ "n": 20,
+ "percentile": 75.0,
+ "percentiles": {
+  "technical": {
+   "p25": 0.858584,
+   "p50": 0.880713,
+   "p75": 0.895946,
+   "p90": 0.908208
+  },
+  "aesthetic": {
+   "p25": 0.297739,
+   "p50": 0.327253,
+   "p75": 0.394624,
+   "p90": 0.47203
+  },
+  "attention": {
+   "p25": 0.011651,
+   "p50": 0.015329,
+   "p75": 0.017345,
+   "p90": 0.047295
+  },
+  "memorability": {
+   "p25": 0.717021,
+   "p50": 0.742533,
+   "p75": 0.802489,
+   "p90": 0.826324
+  }
+ },
+ "targets": {
+  "technical": 0.895946,
+  "aesthetic": 0.394624,
+  "attention": 0.017345,
+  "memorability": 0.802489
+ },
+ "members": [
+  {
+   "path": "corpus/demo/f_001.jpg",
+   "axes": {
+    "technical": 0.901513,
+    "aesthetic": 0.557743,
+    "attention": 0.014449,
+    "memorability": 0.747973
+   },
+   "composite": 0.5554
+  },
+  {
+   "path": "corpus/demo/f_002.jpg",
+   "axes": {
+    "technical": 0.903923,
+    "aesthetic": 0.40122,
+    "attention": 0.011906,
+    "memorability": 0.784147
+   },
+   "composite": 0.5253
+  },
+  {
+   "path": "corpus/demo/f_003.jpg",
+   "axes": {
+    "technical": 0.908995,
+    "aesthetic": 0.524802,
+    "attention": 0.009856,
+    "memorability": 0.812786
+   },
+   "composite": 0.5641
+  },
+  {
+   "path": "corpus/demo/f_004.jpg",
+   "axes": {
+    "technical": 0.894091,
+    "aesthetic": 0.303122,
+    "attention": 0.016555,
+    "memorability": 0.80134
+   },
+   "composite": 0.5038
+  },
+  {
+   "path": "corpus/demo/f_005.jpg",
+   "axes": {
+    "technical": 0.887148,
+    "aesthetic": 0.294039,
+    "attention": 0.016557,
+    "memorability": 0.799745
+   },
+   "composite": 0.4994
+  },
+  {
+   "path": "corpus/demo/f_006.jpg",
+   "axes": {
+    "technical": 0.879427,
+    "aesthetic": 0.428009,
+    "attention": 0.013596,
+    "memorability": 0.730417
+   },
+   "composite": 0.5129
+  },
+  {
+   "path": "corpus/demo/f_007.jpg",
+   "axes": {
+    "technical": 0.876988,
+    "aesthetic": 0.2991,
+    "attention": 0.013372,
+    "memorability": 0.713081
+   },
+   "composite": 0.4756
+  },
+  {
+   "path": "corpus/demo/f_008.jpg",
+   "axes": {
+    "technical": 0.878263,
+    "aesthetic": 0.315901,
+    "attention": 0.010887,
+    "memorability": 0.724641
+   },
+   "composite": 0.4824
+  },
+  {
+   "path": "corpus/demo/f_009.jpg",
+   "axes": {
+    "technical": 0.882,
+    "aesthetic": 0.353074,
+    "attention": 0.009354,
+    "memorability": 0.769666
+   },
+   "composite": 0.5035
+  },
+  {
+   "path": "corpus/demo/f_010.jpg",
+   "axes": {
+    "technical": 0.872826,
+    "aesthetic": 0.373746,
+    "attention": 0.009837,
+    "memorability": 0.737092
+   },
+   "composite": 0.4984
+  },
+  {
+   "path": "corpus/demo/f_011.jpg",
+   "axes": {
+    "technical": 0.888973,
+    "aesthetic": 0.352081,
+    "attention": 0.017125,
+    "memorability": 0.825215
+   },
+   "composite": 0.5208
+  },
+  {
+   "path": "corpus/demo/f_012.jpg",
+   "axes": {
+    "technical": 0.882873,
+    "aesthetic": 0.264818,
+    "attention": 0.02224,
+    "memorability": 0.836301
+   },
+   "composite": 0.5016
+  },
+  {
+   "path": "corpus/demo/look_dust.jpg",
+   "axes": {
+    "technical": 0.791917,
+    "aesthetic": 0.309232,
+    "attention": 0.045975,
+    "memorability": 0.718335
+   },
+   "composite": 0.4664
+  },
+  {
+   "path": "corpus/demo/look_vp.jpg",
+   "axes": {
+    "technical": 0.637984,
+    "aesthetic": 0.338604,
+    "attention": 0.061698,
+    "memorability": 0.656641
+   },
+   "composite": 0.4237
+  },
+  {
+   "path": "corpus/demo/pano_crop.jpg",
+   "axes": {
+    "technical": 0.845648,
+    "aesthetic": 0.245902,
+    "attention": 0.016398,
+    "memorability": 0.674217
+   },
+   "composite": 0.4455
+  },
+  {
+   "path": "corpus/demo/parallax_map.jpg",
+   "axes": {
+    "technical": 0.90812,
+    "aesthetic": 0.466166,
+    "attention": 0.012059,
+    "memorability": 0.837487
+   },
+   "composite": 0.556
+  },
+  {
+   "path": "corpus/demo/repeats.jpg",
+   "axes": {
+    "technical": 0.754187,
+    "aesthetic": 0.219532,
+    "attention": 0.059177,
+    "memorability": 0.603543
+   },
+   "composite": 0.4091
+  },
+  {
+   "path": "corpus/demo/shell_c.jpg",
+   "axes": {
+    "technical": 0.854429,
+    "aesthetic": 0.282253,
+    "attention": 0.018004,
+    "memorability": 0.669637
+   },
+   "composite": 0.4561
+  },
+  {
+   "path": "corpus/demo/shell_d.jpg",
+   "axes": {
+    "technical": 0.859969,
+    "aesthetic": 0.298972,
+    "attention": 0.016209,
+    "memorability": 0.736287
+   },
+   "composite": 0.4779
+  },
+  {
+   "path": "corpus/demo/vocab_montage.jpg",
+   "axes": {
+    "technical": 0.912176,
+    "aesthetic": 0.392425,
+    "attention": 0.008674,
+    "memorability": 0.805935
+   },
+   "composite": 0.5298
+  }
+ ]
+}
