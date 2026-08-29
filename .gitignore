@@ -13,3 +13,4 @@ corpus/*/
 vendor/DOVER/pretrained_weights/
 vendor/*/.git/
 vendor/
+.venv-geo/

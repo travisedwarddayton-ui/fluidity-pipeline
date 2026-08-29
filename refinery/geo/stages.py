@@ -55,6 +55,97 @@ def g1_gate(s):
     return Verdict(ok=not block, score=1.0 if not block else 0.0, blocking=block)
 
 
+def g2_generate(s):
+    """LIVE. OSM footprints around the prior, and the subject building picked out.
+    Deliberately not a Cesium call: the mesh needs a token, the geometry does not,
+    so the solve can be proven for free and the mesh upgrades it later."""
+    from . import world
+    p = s["pose_prior"]
+    d = world.fetch(p["lat"], p["lon"], 200)
+    subj = world.resolve_subject(d)
+    if subj is None:
+        return {"world_bbox": [], "tiles_cached": "", "tileset_url": ""}
+    b = subj["geom"].bounds
+    return {"tileset_url": "osm://overpass", "tiles_cached": world.CACHE,
+            "world_bbox": list(b), "subject_tags": subj["tags"],
+            "subject_outer": subj.get("outer") or [list(subj["geom"].exterior.coords)]}
+
+
+def g2_gate(s):
+    ok = bool(s.get("world_bbox"))
+    t = s.get("subject_tags", {})
+    block = [] if ok else ["no building footprint found around the pose prior"]
+    if ok and "height" not in t:
+        block.append("subject has no height tag: G4 would have no metric anchor")
+    return Verdict(ok=not block, score=1.0 if not block else 0.0, blocking=block)
+
+
+def g3_generate(s):
+    """LIVE. Solve heading against the footprint. Reports the FULL hypothesis set,
+    because the spread across hypotheses is the honest uncertainty -- a single
+    best answer would hide that a flat plane cannot pin yaw."""
+    import numpy as np
+    from . import solve as S
+    p = s["pose_prior"]
+    subj = {"tags": s["subject_tags"], "poly": S.subject_poly(s["subject_outer"])}
+    best, rows = S.solve(p["lat"], p["lon"], subj,
+                         hfov_deg=p["hfov_deg"], pitch_deg=s.get("pitch_deg", 34.6),
+                         h_accuracy_m=p.get("h_accuracy_m", 14.0),
+                         height_m=float(subj["tags"].get("height", 60)))
+    if best is None:
+        return {"pose": dict(p), "match_report": {"error": "no viable hypothesis"}}
+    top = [r for r in rows if r["score"] > 0.5 * best["score"]]
+    ya = np.array([r["yaw"] for r in top]); da = np.array([r["dist"] for r in top])
+    fb = set(round(r["edge_bearing"], 1) for r in top)
+    pose = dict(p)
+    pose.update(yaw=float(ya.mean()), yaw_sigma=float(ya.std()),
+                dist_m=float(da.mean()), dist_sigma=float(da.std()),
+                facade_bearing=best["edge_bearing"], solved=True)
+    return {"pose": pose, "pose_candidates": top[:50],
+            "match_report": {"n_hypotheses": len(rows), "n_top": len(top),
+                             "facades_in_top": sorted(fb),
+                             "facade_unanimous": len(fb) == 1}}
+
+
+def g3_gate(s):
+    """The gate is the AGREEMENT of the hypothesis set, not a self-assessment."""
+    m, p = s.get("match_report", {}), s.get("pose", {})
+    block, find = [], []
+    if not p.get("solved"):
+        block.append("no pose solved")
+    elif not m.get("facade_unanimous"):
+        block.append(f"hypotheses disagree on which facade: {m.get('facades_in_top')}")
+    if p.get("yaw_sigma", 999) > 10.0:
+        find.append(f"yaw sigma {p.get('yaw_sigma'):.1f} deg exceeds 10 deg: a flat "
+                    f"footprint cannot pin heading; needs a photogrammetric mesh")
+    score = 1.0 / (1.0 + p.get("yaw_sigma", 999) / 10.0) if p.get("solved") else 0.0
+    return Verdict(ok=not block, score=score, findings=find, blocking=block)
+
+
+def g4_generate(s):
+    """LIVE. The ruler. Standoff plus focal length in pixels gives metres per pixel
+    at the facade plane, which retro-calibrates every earlier measurement."""
+    p = s["pose"]
+    d, fx = p["dist_m"], p["fx"]
+    mpp = d / fx
+    return {"metres_per_px": mpp,
+            "scale_evidence": {"standoff_m": d, "standoff_sigma_m": p.get("dist_sigma"),
+                               "fx_px": fx, "mm_per_px": mpp * 1000,
+                               "frame_covers_m": [1920 * mpp, 1080 * mpp],
+                               "subject_height_m": float(s.get("subject_tags", {}).get("height", 0))}}
+
+
+def g4_gate(s):
+    e = s["scale_evidence"]
+    block, find = [], []
+    if not (0.001 < s["metres_per_px"] < 0.5):
+        block.append(f"implausible scale {s['metres_per_px']:.4f} m/px")
+    rel = (e.get("standoff_sigma_m") or 0) / max(e["standoff_m"], 1e-6)
+    if rel > 0.25:
+        find.append(f"standoff uncertain to {rel:.0%}; scale inherits that error")
+    return Verdict(ok=not block, score=max(0.0, 1.0 - rel), findings=find, blocking=block)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 G2_DOC = """CONTRACT. Resolve and cache the Cesium 3D Tiles covering the pose prior.
 
@@ -228,13 +319,12 @@ def j3_gate(s):
 STAGES = [
     Stage("G1_LOCATE", (), ("pose_prior",), g1_generate, g1_gate,
           budget=1, tool="exiftool + vanishing-point solve"),
-    Stage("G2_WORLD", ("pose_prior",), ("tileset_url", "tiles_cached", "world_bbox"),
-          _todo("G2_WORLD"), _todo("G2_WORLD"), budget=2, tool="Cesium ion 3D Tiles"),
-    Stage("G3_SOLVE", ("pose_prior", "tiles_cached"), ("pose", "pose_candidates", "match_report"),
-          _todo("G3_SOLVE"), _todo("G3_SOLVE"), _todo("G3_SOLVE"), budget=3,
-          tool="Cesium render + SIFT/RANSAC"),
-    Stage("G4_SCALE", ("pose", "tiles_cached"), ("metres_per_px", "scale_evidence"),
-          _todo("G4_SCALE"), _todo("G4_SCALE"), budget=2, tool="deterministic"),
+    Stage("G2_WORLD", ("pose_prior",), ("tileset_url", "tiles_cached", "world_bbox", "subject_tags", "subject_outer"),
+          g2_generate, g2_gate, budget=2, tool="OSM Overpass + OSM API (Cesium ion later)"),
+    Stage("G3_SOLVE", ("pose_prior", "subject_outer"), ("pose", "pose_candidates", "match_report"),
+          g3_generate, g3_gate, budget=1, tool="footprint solve (mesh match later)"),
+    Stage("G4_SCALE", ("pose",), ("metres_per_px", "scale_evidence"),
+          g4_generate, g4_gate, budget=1, tool="deterministic"),
     Stage("S1_GROUND", ("pose", "world_bbox"), ("facts",),
           _todo("S1_GROUND"), _todo("S1_GROUND"), _todo("S1_GROUND"), budget=2,
           tool="retrieval + Qwen composition"),
