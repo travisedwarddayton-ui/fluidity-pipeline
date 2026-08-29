@@ -64,6 +64,27 @@ tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=16;
 // isn't, which is what makes a wall meet the ground instead of hovering over it.
 const aoTex=new THREE.TextureLoader().load('ao.jpg', ()=>{window.__ready=(window.__ready||0)+1;});
 aoTex.anisotropy=8;
+const cloudTex=(()=>{
+  const N=512, c=document.createElement('canvas'); c.width=c.height=N;
+  const x=c.getContext('2d'), im=x.createImageData(N,N);
+  const perm=[...Array(256)].map((_,i)=>i).sort(()=>Math.random()-0.5);
+  const nz=(u,v)=>{ let s=0,amp=1,f=1;
+    for(let o=0;o<5;o++){
+      const a=Math.sin((u*f*7.1+perm[o]*0.7))*Math.cos((v*f*6.3+perm[o+7]*0.9));
+      s+=a*amp; amp*=0.52; f*=2.07; }
+    return s; };
+  for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+    const v=nz(i/N, j/N);
+    const t=Math.max(0, Math.min(1, 0.52 + v*0.62));
+    const g=Math.pow(t,1.7);
+    const k=(j*N+i)*4; const b=Math.round(255*(0.55+0.45*g));
+    im.data[k]=im.data[k+1]=im.data[k+2]=b; im.data[k+3]=255;
+  }
+  x.putImageData(im,0,0);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1.6,1.6);
+  return t;
+})();
 // An apron of coarser imagery 3.6 km across, sitting just under the detailed
 // tile. Without it the world simply ENDS in a straight edge, which is the single
 // most artificial thing left in a wide shot.
@@ -104,6 +125,7 @@ fetch('terrain.json').then(r=>r.json()).then(T=>{
   g.computeVertexNormals();
   const gm=new THREE.MeshLambertMaterial({map:tex, transparent:true});
   gm.aoMap=aoTex; gm.aoMapIntensity=1.0;
+  gm.lightMap=cloudTex; gm.lightMapIntensity=1.0;    // drifting cloud shadow
   g.setAttribute('uv1', g.attributes.uv);          // three.js reads AO from uv1
   gm.onBeforeCompile=(sh)=>{
     sh.vertexShader=sh.vertexShader
@@ -380,6 +402,13 @@ fetch('mills.json').then(r=>r.json()).then(d=>{
       grp.children.forEach(c=>{c.castShadow=true;});
       grp.position.set(bx, btop+0.8, bz);          // measured top of the measured body
       grp.rotation.y = THREE.MathUtils.degToRad(238);     // facing the prevailing SW wind
+      // Each mill turns at its own rate and phase. A row of windmills locked in
+      // step is the single most obviously synthetic thing a scene like this can
+      // do -- real ones differ by sail set, load and which way the cap is turned.
+      const seed=(m.name||'').split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+      grp.userData.rate  = 0.00019 + 0.00021*((seed%97)/97);
+      grp.userData.phase = (seed%211)/211 * Math.PI*2;
+      grp.rotation.y = THREE.MathUtils.degToRad(214 + (seed%53) - 26);   // cap heading varies
       SAILS.push(grp); sc.add(grp);
     }
     // data label: the name, and the distance from where the photographs were taken
@@ -444,8 +473,9 @@ function draw(){
     L.material.opacity = THREE.MathUtils.clamp((d-45)/60, 0, 1) *
                          THREE.MathUtils.clamp(1-(d-680)/260, 0, 1) * (L.userData.k>0.9?1:0.8);
   }
-  const spin=performance.now()*0.00030;
-  for(const g of SAILS) g.rotation.z = spin;
+  cloudTex.offset.set(performance.now()*0.0000055, performance.now()*0.0000031);
+  const now=performance.now();
+  for(const g of SAILS) g.rotation.z = g.userData.phase + now*g.userData.rate;
   if(waterMat && waterMat.normalMap){
     const t=performance.now()*0.00006;
     waterMat.normalMap.offset.set(t, t*0.63);      // the river has to move
