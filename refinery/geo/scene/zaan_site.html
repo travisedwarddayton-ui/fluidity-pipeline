@@ -1,0 +1,411 @@
+<!doctype html><meta charset="utf-8"><title>Zaanse Schans 4K</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0a0c10}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;left:44px;bottom:40px;color:#EEE7DE;font:400 15px/1.7 ui-monospace,Menlo,monospace;
+ text-shadow:0 2px 12px #000;pointer-events:none;letter-spacing:.02em}
+#hud b{display:block;font:500 40px/1.1 Georgia,serif;margin-bottom:10px;letter-spacing:-.01em}
+#hud s{display:block;text-decoration:none;color:#B9B2C0;font-size:14px}
+#hdg{position:fixed;right:44px;bottom:40px;color:#D89070;font:400 46px/1 ui-monospace,monospace;
+ text-shadow:0 2px 12px #000;pointer-events:none;text-align:right}
+#hdg small{display:block;font-size:12px;letter-spacing:.2em;color:#8A8290;margin-top:8px}</style>
+<canvas id="c"></canvas>
+<div id="hud"><b id="t">Zaanse Schans</b><s id="s">52.4750 N &nbsp; 4.8178 E</s></div>
+<div id="hdg"><span id="h">203</span><small>TRUE HEADING</small></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+const HALF=420, MILL={x:0,z:0};
+const sc=new THREE.Scene();
+const LABELS=[], SAILS=[];
+{ const c=document.createElement('canvas'); c.width=2; c.height=256;
+  const g=c.getContext('2d').createLinearGradient(0,0,0,256);
+  g.addColorStop(0,'#1b2740'); g.addColorStop(0.55,'#42506b'); g.addColorStop(1,'#8a93a6');
+  const x=c.getContext('2d'); x.fillStyle=g; x.fillRect(0,0,2,256);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  sc.background=t;
+  // the same gradient as an environment map: water with nothing to reflect
+  // just reads as dark paint
+  const e=new THREE.CanvasTexture(c); e.mapping=THREE.EquirectangularReflectionMapping;
+  e.colorSpace=THREE.SRGBColorSpace; sc.environment=e; window.__env=e; }
+sc.fog=new THREE.FogExp2(0x55617a, 0.0011);
+const cam=new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.5, 12000);
+const rn=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+rn.setPixelRatio(1); rn.setSize(innerWidth,innerHeight);
+rn.outputColorSpace=THREE.SRGBColorSpace;
+rn.toneMapping=THREE.NoToneMapping;
+// Shadows are what stop a scene reading as a flat map. Everything below --
+// texture projection, terrain, mill geometry -- adds less than this one switch.
+rn.shadowMap.enabled=true; rn.shadowMap.type=THREE.PCFSoftShadowMap;
+
+// sun from the capture instant: 25 May, late morning, high and south-east
+const sun=new THREE.DirectionalLight(0xfff4e6, 1.05);
+sun.position.set(-300, 330, 250);            // matched to the shadows already in the ortho
+sun.castShadow=true;
+{
+  const sd=new THREE.Mesh(new THREE.SphereGeometry(48,20,16),
+    new THREE.MeshBasicMaterial({color:0xfff6e4, fog:false}));
+  sd.position.copy(sun.position).normalize().multiplyScalar(2600); sd.renderOrder=-2; sc.add(sd);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({
+    color:0xffe9c8, transparent:true, opacity:0.30, depthWrite:false, fog:false}));
+  gl.position.copy(sd.position); gl.scale.set(620,620,1); gl.renderOrder=-2; sc.add(gl);
+}
+sun.shadow.mapSize.set(4096,4096);
+const sc_=sun.shadow.camera;
+sc_.left=-460; sc_.right=460; sc_.top=460; sc_.bottom=-460; sc_.near=1; sc_.far=1400;
+sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.35;
+sc.add(sun); sc.add(sun.target);
+sc.add(new THREE.HemisphereLight(0xcfe0f5, 0x4a4034, 0.95));
+sc.add(new THREE.AmbientLight(0xffffff, 0.30));   // keep shadowed ground readable
+
+// ground: the real orthophoto, 10 cm per pixel
+const tex=new THREE.TextureLoader().load('ortho.jpg', ()=>{window.__ready=(window.__ready||0)+1;});
+tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=16;
+// An apron of coarser imagery 3.6 km across, sitting just under the detailed
+// tile. Without it the world simply ENDS in a straight edge, which is the single
+// most artificial thing left in a wide shot.
+{
+  const wt=new THREE.TextureLoader().load('ortho_wide.jpg', ()=>{window.__ready=(window.__ready||0)+1;});
+  wt.colorSpace=THREE.SRGBColorSpace; wt.anisotropy=8;
+  const apron=new THREE.Mesh(new THREE.PlaneGeometry(3600,3600,1,1),
+    new THREE.MeshLambertMaterial({map:wt}));
+  apron.rotation.x=-Math.PI/2; apron.position.y=-1.35; apron.receiveShadow=true;
+  sc.add(apron);
+}
+
+{
+  const hc=document.createElement('canvas'); hc.width=4; hc.height=128;
+  const hx=hc.getContext('2d');
+  const hg=hx.createLinearGradient(0,0,0,128);
+  hg.addColorStop(0.00,'rgba(126,140,166,0.00)');
+  hg.addColorStop(0.55,'rgba(126,140,166,0.72)');
+  hg.addColorStop(1.00,'rgba(126,140,166,0.94)');
+  hx.fillStyle=hg; hx.fillRect(0,0,4,128);
+  const ht=new THREE.CanvasTexture(hc); ht.colorSpace=THREE.SRGBColorSpace;
+  const haze=new THREE.Mesh(new THREE.CylinderGeometry(1780,1780,340,72,1,true),
+    new THREE.MeshBasicMaterial({map:ht, transparent:true, side:THREE.BackSide,
+                                 depthWrite:false, fog:false}));
+  haze.position.y=168; haze.renderOrder=-1; sc.add(haze);
+}
+
+// Ground is a displaced mesh from AHN 0.5 m LiDAR -- 6 m of real relief across
+// the site. It is polder, so that means dykes, riverbanks and ditch berms, which
+// is exactly the structure a flat plane was throwing away.
+let ground=null;
+fetch('terrain.json').then(r=>r.json()).then(T=>{
+  const n=T.n, g=new THREE.PlaneGeometry(2*HALF,2*HALF,n-1,n-1);
+  const pos=g.attributes.position;
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    pos.setZ(j*n+i, T.h[j*n+i]);          // plane is XY before rotation
+  }
+  g.computeVertexNormals();
+  const gm=new THREE.MeshLambertMaterial({map:tex, transparent:true});
+  gm.onBeforeCompile=(sh)=>{
+    sh.vertexShader=sh.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec2 vXZ;')
+      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n vXZ=(modelMatrix*vec4(position,1.0)).xz;');
+    sh.fragmentShader=sh.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying vec2 vXZ;')
+      .replace('#include <dithering_fragment>',`#include <dithering_fragment>
+        float e = max(abs(vXZ.x), abs(vXZ.y));
+        gl_FragColor.a *= 1.0 - smoothstep(340.0, 418.0, e);   // feather the rim`);
+  };
+  ground=new THREE.Mesh(g, gm);
+  ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; ground.castShadow=true;
+  sc.add(ground); window.__ready=(window.__ready||0)+1;
+});
+
+// buildings: 3D BAG LOD 2.2, real roof shapes
+fetch('bag3d.json').then(r=>r.json()).then(d=>{
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(d.pos); window.__bagPos=pos;
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  // planar UV from world XZ: the orthophoto lands on each roof where it belongs
+  const uv=new Float32Array(pos.length/3*2);
+  for(let i=0,j=0;i<pos.length;i+=3,j+=2){
+    uv[j]   = (pos[i]   + HALF)/(2*HALF);
+    uv[j+1] = 1.0 - (-pos[i+2] + HALF)/(2*HALF);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  // A top-down projection is correct on roofs and meaningless on walls -- a
+  // vertical face samples one row of pixels and comes out as a black smear.
+  // Blend by surface normal: photograph where it faces the sky, wall tone where
+  // it does not, with a little vertical shading so the volume reads.
+  const bmat=new THREE.MeshLambertMaterial({map:tex, side:THREE.DoubleSide});
+  bmat.onBeforeCompile = (sh)=>{
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying float vWY;')
+      .replace('#include <worldpos_vertex>',
+               '#include <worldpos_vertex>\n vWN = normalize(mat3(modelMatrix) * normal);\n vWY = (modelMatrix * vec4(position,1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying float vWY;')
+      .replace('#include <map_fragment>', `
+        vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+        float up = clamp(abs(vWN.y)*1.9 - 0.55, 0.0, 1.0);      // 1 = roof, 0 = wall
+        vec3 roof = sampledDiffuseColor.rgb;
+
+        // Walls DERIVED FROM THE ROOF rather than one flat tone. A single pale
+        // grey turned every building -- and every windmill -- into styrofoam.
+        // Taking each wall from its own roof's photograph gives per-building
+        // variation that is tied to the actual structure, and Zaanse Schans
+        // timber is dark, so the mix leans toward creosote rather than white.
+        float lum = dot(roof, vec3(0.299,0.587,0.114));
+        vec3 timber = vec3(0.116, 0.128, 0.113);                // Zaan black-green
+        vec3 wall = mix(timber, roof*0.52, clamp(lum*1.35, 0.15, 0.72));
+        wall *= 0.74 + 0.26 * clamp(vWY/13.0, 0.0, 1.0);        // lighten upward
+        // a faint horizontal banding reads as boarding at distance
+        wall *= 0.94 + 0.06 * step(0.5, fract(vWY*1.35));
+        diffuseColor.rgb *= mix(wall, roof, up);
+      `);
+  };
+  bmat.customProgramCacheKey = ()=> 'roofwall';
+  const bm=new THREE.Mesh(g, bmat);
+  bm.castShadow=true; bm.receiveShadow=true; sc.add(bm);
+  window.__ready=(window.__ready||0)+1;
+});
+// ── WATER ──────────────────────────────────────────────────────────────────
+// The site is half river and it was a flat photograph: no glint, no movement,
+// no sky in it. Real OSM water polygons, laid at the measured LiDAR water level
+// (-1.07 m NAP -- the level the laser could not see, which is how we know it is
+// water), with animated ripple normals so the sun actually catches it.
+const WATER_Y = -0.72;
+let waterMat=null;
+fetch('mills.json').then(r=>r.json()).then(d=>{
+  const shapes=[];
+  (d.water||[]).forEach(w=>{
+    if(w.length<4) return;
+    const sh=new THREE.Shape();
+    sh.moveTo(w[0][0], w[0][1]);
+    for(let i=1;i<w.length;i++) sh.lineTo(w[i][0], w[i][1]);
+    shapes.push(sh);
+  });
+  if(!shapes.length){ window.__ready=(window.__ready||0)+1; return; }
+  const g=new THREE.ShapeGeometry(shapes, 2); g.rotateX(-Math.PI/2);
+  // ripple normals, generated rather than fetched
+  const N=256, cv=document.createElement('canvas'); cv.width=cv.height=N;
+  const ctx=cv.getContext('2d'), im=ctx.createImageData(N,N);
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++){
+    const h=(a,b,f)=>Math.sin((x*a+y*b)*f*Math.PI*2/N);
+    const dx=0.55*h(1,0.35,7)+0.30*h(0.6,-1,13)+0.15*h(-1,0.8,23);
+    const dy=0.55*h(0.3,1,7)+0.30*h(-1,0.5,13)+0.15*h(0.9,1,23);
+    const i=(y*N+x)*4;
+    im.data[i]=128+dx*46; im.data[i+1]=128+dy*46; im.data[i+2]=245; im.data[i+3]=255;
+  }
+  ctx.putImageData(im,0,0);
+  const nrm=new THREE.CanvasTexture(cv);
+  nrm.wrapS=nrm.wrapT=THREE.RepeatWrapping; nrm.repeat.set(46,46);
+  waterMat=new THREE.MeshPhongMaterial({
+    color:0x2c4a60, specular:0xffffff, shininess:220, reflectivity:0.92,
+    envMap:window.__env, combine:THREE.AddOperation,
+    normalMap:nrm, normalScale:new THREE.Vector2(0.30,0.30),
+    transparent:true, opacity:0.93});
+  const w=new THREE.Mesh(g, waterMat);
+  w.position.y=WATER_Y; w.receiveShadow=true; sc.add(w);
+  window.__ready=(window.__ready||0)+1;
+});
+
+// Vegetation: LiDAR surface minus terrain, outside every building footprint.
+// 393 clumps, real positions, real heights. The site had no trees at all before.
+fetch('trees.json').then(r=>r.json()).then(d=>{
+  const T=d.t;
+  const trunkG=new THREE.CylinderGeometry(0.30,0.42,1,6);
+  // Canopies were perfect spheres, so every tree had the same silhouette and
+  // read as a lollipop. Three noise-deformed icospheres, dealt out at random,
+  // give a lumpy outline that varies tree to tree -- which is most of what the
+  // eye uses to tell foliage from a ball.
+  const canopyGs=[0,1,2].map(seed=>{
+    const g=new THREE.IcosahedronGeometry(1,2);
+    const pa=g.attributes.position; const v=new THREE.Vector3();
+    let r=seed*7919+13;
+    const rnd=()=>{ r=(r*1103515245+12345)&0x7fffffff; return r/0x7fffffff; };
+    for(let i=0;i<pa.count;i++){
+      v.fromBufferAttribute(pa,i);
+      const n=0.66 + 0.50*Math.sin(v.x*3.1+seed)*Math.cos(v.z*2.7-seed)
+                  + 0.26*Math.sin(v.y*5.3+seed*2) + 0.16*(rnd()-0.5);
+      v.multiplyScalar(Math.max(0.52, n));
+      v.y = v.y*1.02 - 0.10;                       // flatten the underside a little
+      pa.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals(); return g;
+  });
+  const trunkM=new THREE.MeshLambertMaterial({color:0x4a3b2c});
+  const canopyM=new THREE.MeshLambertMaterial({color:0x53603a});
+  const tI=new THREE.InstancedMesh(trunkG,trunkM,T.length);
+  const buckets=[[],[],[]];
+  T.forEach((t,i)=>buckets[i%3].push(i));
+  const cIs=canopyGs.map((g,k)=>{
+    const im=new THREE.InstancedMesh(g, canopyM.clone(), buckets[k].length);
+    im.castShadow=true; im.receiveShadow=true; return im; });
+  const fill=[0,0,0];
+  tI.castShadow=true;
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler();
+  T.forEach((t,i)=>{
+    const [x,gy,z,h,r]=t;
+    const th=h*0.42, cr=Math.max(1.6, r*1.15);
+    m.compose(new THREE.Vector3(x, gy+th/2, z), q, new THREE.Vector3(1,th,1)); tI.setMatrixAt(i,m);
+    const k=i%3, slot=fill[k]++;
+    e.set((Math.random()-0.5)*0.25, Math.random()*6.283, (Math.random()-0.5)*0.25);
+    q.setFromEuler(e);
+    m.compose(new THREE.Vector3(x, gy+th+(h-th)*0.46, z), q,
+              new THREE.Vector3(cr, (h-th)*0.66, cr*(0.86+0.28*Math.random())));
+    cIs[k].setMatrixAt(slot, m);
+    const v=0.72+0.55*Math.random();
+    const hueShift=new THREE.Color().setHSL(0.19+0.05*Math.random(), 0.30+0.16*Math.random(),
+                                            0.20+0.11*Math.random());
+    cIs[k].setColorAt(slot, hueShift.multiplyScalar(v));
+  });
+  // A soft dark disc under each canopy. Without contact shadow the trees float,
+  // and no amount of directional shadow fixes that on a low-contrast ground.
+  {
+    const cc=document.createElement('canvas'); cc.width=cc.height=64;
+    const cx2=cc.getContext('2d');
+    const rg=cx2.createRadialGradient(32,32,2,32,32,31);
+    rg.addColorStop(0,'rgba(0,0,0,0.46)'); rg.addColorStop(0.55,'rgba(0,0,0,0.20)');
+    rg.addColorStop(1,'rgba(0,0,0,0)');
+    cx2.fillStyle=rg; cx2.fillRect(0,0,64,64);
+    const dt=new THREE.CanvasTexture(cc);
+    const dI=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:dt, transparent:true, depthWrite:false}), T.length);
+    const dm=new THREE.Matrix4(), dq=new THREE.Quaternion()
+      .setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+    T.forEach((t,i)=>{
+      const [x,gy,z,h,r]=t; const rr=Math.max(3.0, r*2.5);
+      dm.compose(new THREE.Vector3(x, gy+0.22, z), dq, new THREE.Vector3(rr,rr,1));
+      dI.setMatrixAt(i,dm);
+    });
+    dI.instanceMatrix.needsUpdate=true; dI.renderOrder=1; sc.add(dI); window.__veg.push(dI);
+  }
+  tI.instanceMatrix.needsUpdate=true;
+  cIs.forEach(im=>{ im.instanceMatrix.needsUpdate=true;
+                    if(im.instanceColor) im.instanceColor.needsUpdate=true; sc.add(im); });
+  sc.add(tI); window.__veg.push(tI, ...cIs); window.__ready=(window.__ready||0)+1;
+});
+
+// the mills
+fetch('mills.json').then(r=>r.json()).then(d=>{
+  d.mills.forEach(m=>{
+    const here=m.d<12;
+    const H0 = here?30:24;
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(here?1.9:1.1, 12, 10),
+      new THREE.MeshBasicMaterial({color: here?0xF0A574:0xa9a4b2,
+        transparent:true, opacity: here?1:0.55}));
+    cap.position.set(m.xy[0], H0+16, -m.xy[1]); sc.add(cap);
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(here?0.22:0.14, here?0.22:0.14, 9, 6),
+      new THREE.MeshBasicMaterial({color: here?0xE08A56:0x8f8a99,
+        transparent:true, opacity: here?0.8:0.4}));
+    stem.position.set(m.xy[0], H0+11.5, -m.xy[1]); sc.add(stem);
+    // Sails. A buildings register records the BODY of a windmill and not its
+    // moving parts, so the cross is constructed -- but it is SITED on the real
+    // measured body: centroid and top of the BAG vertices around this mill, not
+    // the OSM point, which sits metres away and left the sails hanging in air.
+    let bx=m.xy[0], bz=-m.xy[1], btop=null;
+    if(window.__bagPos){
+      const P=window.__bagPos; let sx=0,sz=0,n=0,mx=-1e9;
+      for(let i=0;i<P.length;i+=3){
+        const dx=P[i]-m.xy[0], dz=-P[i+2]-m.xy[1];
+        if(dx*dx+dz*dz < 15*15){ sx+=P[i]; sz+=P[i+2]; n++; if(P[i+1]>mx) mx=P[i+1]; }
+      }
+      if(n>40 && mx>12.0){ bx=sx/n; bz=sz/n; btop=mx; }   // >12 m NAP = a mill, not a shed
+    }
+    if(m.d < 420 && btop!==null){
+      const grp=new THREE.Group();
+      const armL=13.0, armW=2.9;
+      const sailM=new THREE.MeshLambertMaterial({color:0x5c4a35, side:THREE.DoubleSide});
+      const latM =new THREE.MeshLambertMaterial({color:0xcfc6b4, side:THREE.DoubleSide,
+                                                 transparent:true, opacity:0.55});
+      for(let k=0;k<4;k++){
+        const a=k*Math.PI/2;
+        const spar=new THREE.Mesh(new THREE.BoxGeometry(0.62, armL*2, 0.62), sailM);
+        spar.rotation.z=a; grp.add(spar);
+        // the lattice: five bars per whip, which is what you actually see
+        for(let q=1;q<=5;q++){
+          const t=q/5.6, bw=armW*(1.05-0.10*q);
+          const bar=new THREE.Mesh(new THREE.BoxGeometry(bw,0.28,0.22), sailM);
+          bar.position.set(-Math.sin(a)*armL*t + Math.cos(a)*0.0,
+                            Math.cos(a)*armL*t, 0.34);
+          bar.rotation.z=a; grp.add(bar);
+        }
+        const cloth=new THREE.Mesh(new THREE.PlaneGeometry(armW*0.92, armL*0.86), latM);
+        cloth.position.set(-Math.sin(a)*armL*0.50, Math.cos(a)*armL*0.50, 0.20);
+        cloth.rotation.z=a; grp.add(cloth);
+      }
+      grp.children.forEach(c=>{c.castShadow=true;});
+      grp.position.set(bx, btop+0.8, bz);          // measured top of the measured body
+      grp.rotation.y = THREE.MathUtils.degToRad(238);     // facing the prevailing SW wind
+      SAILS.push(grp); sc.add(grp);
+    }
+    // data label: the name, and the distance from where the photographs were taken
+    const cv=document.createElement('canvas'); cv.width=1024; cv.height=200;
+    const g2=cv.getContext('2d');
+    g2.fillStyle=here?'rgba(224,138,86,0.16)':'rgba(200,200,214,0.10)';
+    g2.fillRect(0,58,1024,8);
+    g2.font='600 62px Georgia, serif'; g2.fillStyle=here?'#F2C7A6':'#E6E1EA';
+    g2.textAlign='center'; g2.fillText(m.name, 512, 52);
+    g2.font='400 40px ui-monospace, monospace'; g2.fillStyle=here?'#E08A56':'#9C96A6';
+    const modelled = (btop!==null);
+    g2.fillText(here?'you were here':`${Math.round(m.d)} m away`, 512, 128);
+    if(!modelled){
+      g2.font='400 31px ui-monospace, monospace'; g2.fillStyle='#7E7788';
+      g2.fillText('not in the buildings register', 512, 170);
+    } else {
+      g2.font='400 31px ui-monospace, monospace'; g2.fillStyle='#6E7F72';
+      g2.fillText(`${btop.toFixed(1)} m measured`, 512, 170);
+    }
+    const spt=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:Object.assign(new THREE.CanvasTexture(cv),{colorSpace:THREE.SRGBColorSpace}),
+      transparent:true, depthTest:false, opacity: here?1:0.82}));
+    spt.position.set(m.xy[0], H0+18, -m.xy[1]);
+    spt.renderOrder=10; spt.userData.k = here?1.0:0.78;
+    LABELS.push(spt); sc.add(spt);
+  });
+  window.__ready=(window.__ready||0)+1;
+});
+
+let A=0.5, yaw=203.4*Math.PI/180;
+// A/B harness: toggle each detail feature at a FIXED camera, so a comparison
+// measures the feature and not a different shot or a different grade.
+window.__veg=[]; window.__flatY=null;
+window.setDetail=(o)=>{
+  if('trees' in o) window.__veg.forEach(m=>m.visible=o.trees);
+  if('labels' in o) LABELS.forEach(l=>l.visible=o.labels);
+  if('shadows' in o){ rn.shadowMap.enabled=o.shadows; sun.castShadow=o.shadows;
+    sc.traverse(x=>{if(x.isMesh){x.material.needsUpdate=true;}}); }
+  if('terrain' in o && ground){
+    const pa=ground.geometry.attributes.position;
+    if(window.__flatY===null) window.__flatY=Float32Array.from(pa.array);
+    if(o.terrain){ pa.array.set(window.__flatY); }
+    else { for(let k=2;k<pa.array.length;k+=3) pa.array[k]=-0.9; }
+    pa.needsUpdate=true; ground.geometry.computeVertexNormals();
+  }
+  draw();
+};
+window.setShot=(a,y)=>{A=a; yaw=y*Math.PI/180; draw();};
+function draw(){
+  // fog must thin as you climb or the wide shot goes black
+  sc.fog.density = 0.0013*(1-A) + 0.00020*A;
+  const el=THREE.MathUtils.degToRad(13+34*A), rng=115+780*A;
+  cam.position.set(MILL.x+Math.sin(yaw)*Math.cos(el)*rng, Math.sin(el)*rng+8,
+                   MILL.z-Math.cos(yaw)*Math.cos(el)*rng);
+  cam.lookAt(MILL.x, 12, MILL.z);
+  // Sprites scale in WORLD units, so a nearby label swallows the frame. Size them
+  // by distance instead, and they hold a constant, readable size on screen.
+  for(const L of LABELS){
+    const d=L.position.distanceTo(cam.position);
+    const w=d*0.20*L.userData.k;
+    L.scale.set(w, w*0.195, 1);
+    L.material.opacity = THREE.MathUtils.clamp((d-45)/60, 0, 1) *
+                         THREE.MathUtils.clamp(1-(d-680)/260, 0, 1) * (L.userData.k>0.9?1:0.8);
+  }
+  const spin=performance.now()*0.00030;
+  for(const g of SAILS) g.rotation.z = spin;
+  if(waterMat && waterMat.normalMap){
+    const t=performance.now()*0.00006;
+    waterMat.normalMap.offset.set(t, t*0.63);      // the river has to move
+  }
+  const hd=((yaw*180/Math.PI)%360+360)%360;
+  document.getElementById('h').textContent=hd.toFixed(0).padStart(3,'0');
+  rn.render(sc,cam);
+}
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+  rn.setSize(innerWidth,innerHeight);draw();});
+(function spin(){ requestAnimationFrame(spin); draw(); })();
+</script>
