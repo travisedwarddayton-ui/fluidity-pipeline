@@ -138,11 +138,31 @@ class Attention(Axis):
 
 
 # -------------------------------------------------------------------- technical
-class Technical(Axis):
-    """Compression, softness, artifacts. Proxy tier: blockiness at 8x8 boundaries
-    (a real artifact signature), sharpness, and exposure clipping. DOVER's
-    technical branch (SRCC 0.88-0.91 vs human MOS) is the upgrade -- with the
-    caveat that DOVER is trained on user-generated, not AI-generated, video."""
+class _DoverBacked(Axis):
+    """Shared cache: DOVER emits BOTH branches in one forward pass, so the two
+    axes must not each pay for it. Keyed on the file so a re-score is free."""
+    _cache: dict = {}
+
+    @staticmethod
+    def dover_available() -> bool:
+        try:
+            from . import dover_axis
+            return dover_axis.available()
+        except Exception:
+            return False
+
+    def dover(self, path):
+        if path not in _DoverBacked._cache:
+            from . import dover_axis
+            _DoverBacked._cache[path] = dover_axis.score(path, device())
+        return _DoverBacked._cache[path]
+
+
+class Technical(_DoverBacked):
+    """DOVER's Technical Quality Evaluator when available -- distortion,
+    compression, blur, SRCC 0.88-0.91 against human MOS. Falls back to a
+    deterministic proxy (8x8 blockiness, sharpness, clipping) and SAYS SO via
+    the tier, so a mixed corpus is never silently measured two different ways."""
     name, tier = "technical", "proxy"
 
     @staticmethod
@@ -153,6 +173,12 @@ class Technical(Axis):
         return float(on / (off + 1e-6))                    # 1.0 == no block structure
 
     def score(self, path, proxies):
+        if self.dover_available():
+            d = self.dover(path)
+            self.tier = "human_trained"
+            return d["technical"], {"z": d["z_technical"], "raw": d["raw_technical"],
+                                    "model": "DOVER-TQE", "device": d["device"]}
+        self.tier = "proxy"
         fs = _frames(path, n=10)
         gs = [cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in fs]
         blk = float(np.mean([self._blockiness(g) for g in gs]))
@@ -167,15 +193,20 @@ class Technical(Axis):
 
 
 # -------------------------------------------------------------------- aesthetic
-class Aesthetic(Axis):
-    """Proxy tier: palette concentration, saturation, tonal spread, and rule-of-
-    thirds agreement with the saliency peak. Q-Align/OneAlign (trained on human
-    MOS across IQA+IAA+VQA) or AesRM (15 expert criteria, video-native) is the
-    upgrade. This proxy is deliberately crude -- it is a consistent ruler, not a
-    good one, and it is labelled as such on every score it produces."""
+class Aesthetic(_DoverBacked):
+    """DOVER's Aesthetic Quality Evaluator when available -- composition and
+    content preference, trained on human MOS. Falls back to a crude proxy
+    (palette concentration, thirds agreement) with the tier recorded."""
     name, tier = "aesthetic", "proxy"
 
     def score(self, path, proxies):
+        if self.dover_available():
+            d = self.dover(path)
+            self.tier = "human_trained"
+            return d["aesthetic"], {"z": d["z_aesthetic"], "raw": d["raw_aesthetic"],
+                                    "fused_dover": round(d["overall"], 4),
+                                    "model": "DOVER-AQE", "device": d["device"]}
+        self.tier = "proxy"
         pal = proxies["palette"]
         fs = _frames(path, n=8)
         thirds = []

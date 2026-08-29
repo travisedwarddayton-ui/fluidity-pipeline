@@ -10,3 +10,5 @@ models/
 .score_cache/
 corpus/*/
 !corpus/*.json
+vendor/DOVER/pretrained_weights/
+vendor/*/.git/
