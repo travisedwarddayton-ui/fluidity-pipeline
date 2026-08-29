@@ -6,3 +6,7 @@ runs/
 factory_runs/
 corpus/clips/
 models/
+.venv-score/
+.score_cache/
+corpus/*/
+!corpus/*.json
