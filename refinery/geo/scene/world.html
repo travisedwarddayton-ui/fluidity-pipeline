@@ -110,6 +110,13 @@ const PHOTO = viewer.entities.add({ id:'photo', show:false, polygon:{
   material: new Cesium.ImageMaterialProperty({image:'photo.jpg', transparent:false}),
   stRotation: D(-C.yaw),        // default texture u points east; the frame's does not
   shadows: Cesium.ShadowMode.DISABLED }});
+// Cesium polygons are single-sided: from behind, the photograph simply vanishes.
+// A reversed-winding twin makes it readable from either side of the frustum.
+const PHOTO_B = viewer.entities.add({ id:'photo_b', show:false, polygon:{
+  hierarchy: new Cesium.PolygonHierarchy([BL,BR,TR,TL]),
+  perPositionHeight:true, closeTop:false, closeBottom:false,
+  material: new Cesium.ImageMaterialProperty({image:'photo.jpg', transparent:false}),
+  stRotation: D(-C.yaw), shadows: Cesium.ShadowMode.DISABLED }});
 
 // ---- the descent: orbit -> urban -> block -> facade -> into the frame -----
 // lookAt(target, HeadingPitchRange) rather than hand-built offsets: the earlier
@@ -118,34 +125,50 @@ const KEY = [
   // hd is the bearing FROM the target TO the camera. It must end at 0, i.e. the
   // camera standing on the facade's own outward normal -- looking at the wall
   // from outside it. Non-zero endings swing the camera through the building.
-  {rng:1400000, hd:-55, p:-89, label:'One point of light',    sub:'48.5816 N   7.7503 E',  tgt:0},
-  {rng:  90000, hd:-42, p:-70, label:'The Rhine plain',       sub:'Alsace',                tgt:0},
-  {rng:   7000, hd:-30, p:-52, label:'Strasbourg',            sub:'351 buildings, raised from their own footprints', tgt:0},
-  {rng:   1100, hd:-18, p:-34, label:'Cathédrale Notre-Dame', sub:'142 metres tall',       tgt:0},
-  {rng:    420, hd:-12, p:-24, label:'The west front',        sub:'49 metres wide',        tgt:0.35},
-  {rng:    190, hd: -6, p:-16, label:'Where you stood',       sub:'14 metres back',        tgt:0.8},
-  {rng:     95, hd:  0, p:-11, label:'Your photograph',       sub:'1 pixel = 10.8 mm of stone', tgt:1},
+  // alt is EXPLICIT. Deriving it as back*tan(pitch) sent the camera to 12,900 km
+  // at the top of the descent and collapsed the last three keys to 8 m, which is
+  // why the final frames were a wall of stone. Measured, then fixed.
+  {rng:400000, alt:900000, hd:  0, p:-78, label:'One point of light',    sub:'48.5816 N   7.7503 E'},
+  {rng: 40000, alt: 55000, hd: 40, p:-58, label:'The Rhine plain',       sub:'Alsace'},
+  {rng:  3000, alt:  2600, hd: 70, p:-42, label:'Strasbourg',            sub:'342 buildings, raised from their own footprints'},
+  {rng:   620, alt:   380, hd: 60, p:-30, label:'Cathédrale Notre-Dame', sub:'142 metres tall'},
+  {rng:   300, alt:   175, hd: 45, p:-27, label:'The west front',        sub:'49 metres wide'},
+  {rng:   190, alt:   110, hd: 22, p:-22, label:'The west front',        sub:'49 metres wide'},
+  {rng:   150, alt:    82, hd:  8, p:-19, label:'Where you stood',       sub:'14 metres back'},
+  {rng:   112, alt:    58, hd:  0, p:-16, label:'Your photograph',       sub:'20.8 x 11.7 metres of stone, 10.8 mm per pixel'},
 ];
 function ease(t){ return t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
 const subjCtr = Cesium.BoundingSphere.fromPoints(ring(S.subject.ring)).center;
 const frustumCtr = Cesium.Cartesian3.midpoint(
     Cesium.Cartesian3.midpoint(TL,BR,new Cesium.Cartesian3()),
     Cesium.Cartesian3.midpoint(TR,BL,new Cesium.Cartesian3()), new Cesium.Cartesian3());
-const standPt = Cesium.Cartesian3.add(frustumCtr,
+// Target the PHOTOGRAPHER, not the frustum centre. The frustum centre sits on
+// the facade, so orbiting it at close range flies the camera through 142 m of
+// stone. The photographer stood outside the building by definition -- orbit
+// there and the wall, the frustum and the photograph all stay ahead of you.
+const standPt = Cesium.Cartesian3.add(camPos,
     Cesium.Cartesian3.multiplyByScalar(
-      Cesium.Cartesian3.normalize(frustumCtr, new Cesium.Cartesian3()), 26, new Cesium.Cartesian3()),
-    new Cesium.Cartesian3());          // +26 m up: the building must be in frame, not just the frame
+      Cesium.Cartesian3.normalize(camPos, new Cesium.Cartesian3()), 18, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3());
 function setT(t){
+  // Explicit placement, not lookAt. Cesium's HeadingPitchRange offset direction
+  // cost several wrong renders (camera inside 142 m of stone, twice). Here the
+  // camera simply DOLLIES BACK along the photographer's own line of sight and
+  // rises -- unambiguous, and a more motivated move than an orbit.
   t=Math.max(0,Math.min(1,t));
   const f=ease(t)*(KEY.length-1), i=Math.min(KEY.length-2,Math.floor(f)), k=f-i;
   const A=KEY[i], B=KEY[i+1];
   const lg=(x,y)=>Math.exp(Math.log(x)+(Math.log(y)-Math.log(x))*k);
-  const rng=lg(A.rng,B.rng), hd=A.hd+(B.hd-A.hd)*k, pit=A.p+(B.p-A.p)*k;
-  const w=A.tgt+(B.tgt-A.tgt)*k;
-  const tgt=Cesium.Cartesian3.lerp(subjCtr, standPt, w, new Cesium.Cartesian3());
-  viewer.camera.lookAt(tgt, new Cesium.HeadingPitchRange(
-      D(C.facade_bearing + hd), D(pit), rng));
-  PHOTO.show = t > 0.72;
+  const back=lg(A.rng,B.rng);                      // metres back along the sight line
+  const pit=A.p+(B.p-A.p)*k;
+  const drift=(A.hd+(B.hd-A.hd)*k);                // small lateral drift, for parallax
+  const up=lg(A.alt,B.alt);
+  const e=-Math.sin(yaw)*back + Math.cos(yaw)*drift;
+  const n=-Math.cos(yaw)*back - Math.sin(yaw)*drift;
+  viewer.camera.setView({
+    destination: local(e, n, up),
+    orientation:{ heading: yaw + D(drift*0.12), pitch: D(pit), roll: 0 }});
+  PHOTO.show = PHOTO_B.show = t > 0.30;
   const s=(k<.5)?A:B;
   document.getElementById('t').textContent=s.label;
   document.getElementById('s').textContent=s.sub;
