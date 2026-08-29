@@ -59,6 +59,11 @@ sc.add(new THREE.AmbientLight(0xffffff, 0.30));   // keep shadowed ground readab
 // ground: the real orthophoto, 10 cm per pixel
 const tex=new THREE.TextureLoader().load('ortho.jpg', ()=>{window.__ready=(window.__ready||0)+1;});
 tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=16;
+// Ambient occlusion baked from the actual building and tree mass at three radii.
+// Directional shadow tells you where the sun ISN'T; AO tells you where the SKY
+// isn't, which is what makes a wall meet the ground instead of hovering over it.
+const aoTex=new THREE.TextureLoader().load('ao.jpg', ()=>{window.__ready=(window.__ready||0)+1;});
+aoTex.anisotropy=8;
 // An apron of coarser imagery 3.6 km across, sitting just under the detailed
 // tile. Without it the world simply ENDS in a straight edge, which is the single
 // most artificial thing left in a wide shot.
@@ -98,6 +103,8 @@ fetch('terrain.json').then(r=>r.json()).then(T=>{
   }
   g.computeVertexNormals();
   const gm=new THREE.MeshLambertMaterial({map:tex, transparent:true});
+  gm.aoMap=aoTex; gm.aoMapIntensity=1.0;
+  g.setAttribute('uv1', g.attributes.uv);          // three.js reads AO from uv1
   gm.onBeforeCompile=(sh)=>{
     sh.vertexShader=sh.vertexShader
       .replace('#include <common>','#include <common>\nvarying vec2 vXZ;')
@@ -130,14 +137,16 @@ fetch('bag3d.json').then(r=>r.json()).then(d=>{
   // vertical face samples one row of pixels and comes out as a black smear.
   // Blend by surface normal: photograph where it faces the sky, wall tone where
   // it does not, with a little vertical shading so the volume reads.
-  const bmat=new THREE.MeshLambertMaterial({map:tex, side:THREE.DoubleSide});
+  g.setAttribute('uv1', g.attributes.uv);
+  const bmat=new THREE.MeshLambertMaterial({map:tex, side:THREE.DoubleSide,
+                                            aoMap:aoTex, aoMapIntensity:0.75});
   bmat.onBeforeCompile = (sh)=>{
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying float vWY;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying float vWY; varying vec2 vWXZ;')
       .replace('#include <worldpos_vertex>',
-               '#include <worldpos_vertex>\n vWN = normalize(mat3(modelMatrix) * normal);\n vWY = (modelMatrix * vec4(position,1.0)).y;');
+               '#include <worldpos_vertex>\n vWN = normalize(mat3(modelMatrix) * normal);\n vec4 wp_=modelMatrix*vec4(position,1.0);\n vWY=wp_.y; vWXZ=wp_.xz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying float vWY;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying float vWY; varying vec2 vWXZ;')
       .replace('#include <map_fragment>', `
         vec4 sampledDiffuseColor = texture2D( map, vMapUv );
         float up = clamp(abs(vWN.y)*1.9 - 0.55, 0.0, 1.0);      // 1 = roof, 0 = wall
@@ -151,9 +160,24 @@ fetch('bag3d.json').then(r=>r.json()).then(d=>{
         float lum = dot(roof, vec3(0.299,0.587,0.114));
         vec3 timber = vec3(0.116, 0.128, 0.113);                // Zaan black-green
         vec3 wall = mix(timber, roof*0.52, clamp(lum*1.35, 0.15, 0.72));
+
+        // PER-BUILDING VARIATION. A vertical wall samples one texel of a
+        // top-down photograph, so an entire terrace came out as a single tone.
+        // Hash the world position quantised to building scale: neighbours get
+        // different tones, one building stays consistent with itself, and no
+        // per-building ID is needed for triangle soup.
+        vec2 cell = floor(vWXZ / 8.5);
+        float hs = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float hs2 = fract(sin(dot(cell, vec2(39.3467, 11.135))) * 24634.6345);
+        wall *= 0.74 + 0.52 * hs;                               // value spread
+        wall.r *= 0.93 + 0.16 * hs2;                            // and a little hue
+        wall.b *= 1.06 - 0.15 * hs2;
+
         wall *= 0.74 + 0.26 * clamp(vWY/13.0, 0.0, 1.0);        // lighten upward
-        // a faint horizontal banding reads as boarding at distance
-        wall *= 0.94 + 0.06 * step(0.5, fract(vWY*1.35));
+        wall *= 0.94 + 0.06 * step(0.5, fract(vWY*1.35));       // boarding
+        // window band on anything tall enough to have storeys
+        float win = step(0.62, fract(vWY*0.42)) * step(2.6, vWY) * (1.0-up);
+        wall *= 1.0 - 0.30*win;
         diffuseColor.rgb *= mix(wall, roof, up);
       `);
   };
@@ -278,6 +302,31 @@ fetch('trees.json').then(r=>r.json()).then(d=>{
   cIs.forEach(im=>{ im.instanceMatrix.needsUpdate=true;
                     if(im.instanceColor) im.instanceColor.needsUpdate=true; sc.add(im); });
   sc.add(tI); window.__veg.push(tI, ...cIs); window.__ready=(window.__ready||0)+1;
+});
+
+// Boats found IN the photograph: bright elongated blobs inside the OSM water
+// polygons. Nine of them, at their measured length, beam and heading -- the Zaan
+// is a working commercial waterway and the longest is a 39.5 m barge.
+fetch('boats.json').then(r=>r.json()).then(d=>{
+  const hullM=new THREE.MeshLambertMaterial({color:0x2c2f36});
+  const deckM=new THREE.MeshLambertMaterial({color:0x8d8878});
+  const cabM =new THREE.MeshLambertMaterial({color:0xd8d3c6});
+  d.b.forEach(([x,z,L,S,hd])=>{
+    const grp=new THREE.Group();
+    const hull=new THREE.Mesh(new THREE.BoxGeometry(S, 1.5, L), hullM);
+    hull.position.y=0.35; grp.add(hull);
+    const deck=new THREE.Mesh(new THREE.BoxGeometry(S*0.94, 0.22, L*0.96), deckM);
+    deck.position.y=1.14; grp.add(deck);
+    if(L>9){
+      const cab=new THREE.Mesh(new THREE.BoxGeometry(S*0.62, 1.9, Math.min(L*0.22,5.5)), cabM);
+      cab.position.set(0, 2.15, -L*0.30); grp.add(cab);
+    }
+    grp.children.forEach(c=>{c.castShadow=true; c.receiveShadow=true;});
+    grp.position.set(x, WATER_Y+0.15, -z);
+    grp.rotation.y=THREE.MathUtils.degToRad(hd);
+    sc.add(grp);
+  });
+  window.__ready=(window.__ready||0)+1;
 });
 
 // the mills
